@@ -1,9 +1,13 @@
-from django.contrib.auth.models import AbstractUser, Group, Permission  # 👈 Добавь Group!
+from django.contrib.auth.models import AbstractUser, Group, Permission
 from django.db import models
 
 class User(AbstractUser):
     email = models.EmailField(unique=True, verbose_name='Email')
-    
+
+    username = None 
+    first_name = models.CharField(max_length=150)
+    last_name = models.CharField(max_length=150)
+
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['first_name', 'last_name']
     
@@ -25,20 +29,34 @@ class User(AbstractUser):
         related_query_name='user',
     )
     
-    phone = models.CharField(max_length=20, blank=True, null=True, verbose_name='Телефон')
-    birth_date = models.DateField(null=True, blank=True, verbose_name='Дата рождения')
+    phone = models.CharField(max_length=20, null=True, verbose_name='Телефон')
+    birth_date = models.DateField(verbose_name='Дата рождения')
     avatar = models.ImageField(upload_to='avatars/', blank=True, null=True, verbose_name='Аватар')
-    is_client = models.BooleanField(default=True, verbose_name='Клиент')
-    is_trainer = models.BooleanField(default=False, verbose_name='Тренер')
-    is_manager = models.BooleanField(default=False, verbose_name='Менеджер')
+
+    class Role(models.TextChoices):
+        CLIENT = 'client', 'Клиент'
+        TRAINER = 'trainer', 'Тренер'
+        MANAGER = 'manager', 'Менеджер'
+
+
+    role = models.CharField(
+        max_length=20,
+        choices=Role.choices,
+        default=Role.CLIENT,
+        verbose_name='Роль'
+    )
     
     specialization = models.CharField(max_length=250, blank=True, null=True, verbose_name='Специализация')
-    work_experience = models.IntegerField(default=0, verbose_name='Стаж работы')
-    trainer_rating = models.FloatField(default=0.0, verbose_name='Рейтинг тренера')
+    work_experience = models.IntegerField(default=0, blank=True, null=True, verbose_name='Стаж работы')
+    trainer_rating = models.FloatField(default=0.0, blank=True, null=True, verbose_name='Рейтинг тренера')
     is_available = models.BooleanField(default=True, verbose_name='Доступен для записи')
     
     def __str__(self):
         return f'{self.email} ({self.get_full_name()})'
+    
+    @property
+    def full_name(self):
+        return f"{self.first_name} {self.last_name}"
     
     @property
     def is_busy(self):

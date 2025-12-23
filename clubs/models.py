@@ -8,7 +8,7 @@ class OpenManager(models.Manager):
 
 # Create your models here.
 class Club(models.Model):
-    name = models.CharField(max_length=250, unique_for_date='publish', unique=True, verbose_name='Название клуба')
+    name = models.CharField(max_length=250, unique=True, verbose_name='Название клуба')
     address = models.CharField(max_length=500,verbose_name='Адрес')
     phone = models.CharField(max_length=20, blank=True, verbose_name='Телефон')
     desc = models.TextField()

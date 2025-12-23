@@ -1,322 +1,269 @@
+# admin.py
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.utils.html import format_html
 from django.utils import timezone
+from django.urls import reverse
+from django import forms
 from .models import User
+
+
+class UserCreationForm(forms.ModelForm):
+    """Форма создания пользователя"""
+    password1 = forms.CharField(
+        label='Пароль',
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+        strip=False,
+        help_text="Введите пароль",
+    )
+    password2 = forms.CharField(
+        label='Подтверждение пароля',
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+        strip=False,
+        help_text="Введите пароль еще раз",
+    )
+    
+    class Meta:
+        model = User
+        fields = (
+            'email', 'first_name', 'last_name', 'birth_date', 'phone',
+            'role', 'specialization', 'work_experience', 
+            'trainer_rating', 'is_available', 'avatar'
+        )
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Сначала скрываем поля тренера
+        self.fields['specialization'].required = False
+        self.fields['work_experience'].required = False
+        self.fields['trainer_rating'].required = False
+    
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get("password1")
+        password2 = cleaned_data.get("password2")
+        role = cleaned_data.get("role")
+        
+        if password1 and password2 and password1 != password2:
+            raise forms.ValidationError("Пароли не совпадают")
+        
+        # Если роль - тренер, проверяем обязательные поля
+        if role == User.Role.TRAINER:
+            if not cleaned_data.get('specialization'):
+                self.add_error('specialization', 'Это поле обязательно для тренера')
+            if not cleaned_data.get('work_experience'):
+                self.add_error('work_experience', 'Это поле обязательно для тренера')
+        
+        return cleaned_data
+    
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.set_password(self.cleaned_data["password1"])
+        
+        # Устанавливаем дефолтные значения для тренера
+        if user.role == User.Role.TRAINER:
+            if not user.specialization:
+                user.specialization = 'Общая подготовка'
+            if user.work_experience is None:
+                user.work_experience = 0
+            if user.trainer_rating is None:
+                user.trainer_rating = 0.0
+        
+        if commit:
+            user.save()
+        
+        return user
+
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
+    add_form = UserCreationForm
+    
+    class Media:
+        js = ('admin/js/user_admin.js',)
+        css = {
+            'all': ('admin/css/user_admin.css',)
+        }
+
+    # Основные настройки
     list_display = (
-        'email_with_icon',
-        'full_name_display',
-        'phone_display',
-        'user_type_display',
-        'is_active_display',
-        'date_joined_short',
-        'last_login_display',
-        'trainer_rating_stars',
+        'avatar_small',
+        'email_column',
+        'full_name_column',
+        'role_display',
+        'phone_column',
+        'is_active',
+        'registration_date',
     )
     
-
-    list_display_links = ('email_with_icon', 'full_name_display')
+    list_display_links = ('avatar_small', 'email_column', 'full_name_column')
     
+    # Фильтры
     list_filter = (
-        'is_trainer',
-        'is_client',
-        'is_manager',
+        'role',
         'is_staff',
         'is_superuser',
         'is_active',
         'is_available',
         'date_joined',
-        'last_login',
-        ('specialization', admin.EmptyFieldListFilter),
     )
     
-    search_fields = (
-        'email',
-        'first_name',
-        'last_name',
-        'phone',
-        'specialization',
-    )
+    # Поиск
+    search_fields = ('email', 'first_name', 'last_name', 'phone')
     
+    # Иерархия дат
     date_hierarchy = 'date_joined'
     
+    # Отношения
     filter_horizontal = ('groups', 'user_permissions')
     
-    raw_id_fields = () 
-    
+    # Только для чтения
     readonly_fields = (
         'last_login',
         'date_joined',
         'password_info',
-        'age_display',
-        'trainer_status_display',
+        'age_calculated',
         'avatar_preview',
     )
     
-    fieldsets = (
-        ('Учетные данные', {
-            'fields': (
-                'email',
-                'password_info',
-                ('first_name', 'last_name'),
-            )
-        }),
-        ('Контактная информация', {
-            'fields': (
-                'phone_display',
-                'birth_date',
-                'age_display',
-                'avatar',
-                'avatar_preview',
-            ),
-            'classes': ('wide',)
-        }),
-        ('Роли и статусы', {
-            'fields': (
-                'is_client',
-                'is_trainer',
-                'is_manager',
-                'is_staff',
-                'is_superuser',
-                'is_active',
-            )
-        }),
-        ('Данные тренера', {
-            'fields': (
-                'specialization',
-                'work_experience',
-                'trainer_rating',
-                'is_available',
-                'trainer_status_display',
-            ),
-            'classes': ('collapse',)
-        }),
-        ('Права доступа', {
-            'fields': (
-                'groups',
-                'user_permissions',
-            ),
-            'classes': ('collapse',)
-        }),
-        ('Системная информация', {
-            'fields': (
-                'last_login',
-                'date_joined',
-            ),
-            'classes': ('collapse',)
-        }),
-    )
+    # Быстрое редактирование
+    list_editable = ('is_active',)
     
-    # ============== 10. inlines ==============
-
+    # Сортировка и пагинация
+    ordering = ('-date_joined',)
+    list_per_page = 50
+    
+    # ============== КАСТОМНЫЕ МЕТОДЫ ==============
+    
+    @admin.display(description='')
+    def avatar_small(self, obj):
+        if obj.avatar:
+            return format_html(
+                '<img src="{}" width="40" height="40" style="border-radius: 50%; object-fit: cover;">',
+                obj.avatar.url
+            )
+        return ''
     
     @admin.display(description='Email', ordering='email')
-    def email_with_icon(self, obj):
-        if obj.is_superuser:
-            icon = 'корона'
-        elif obj.is_trainer:
-            icon = 'тренер'
-        elif obj.is_manager:
-            icon = 'менеджер'
-        else:
-            icon = 'пользователь'
-        
-        return format_html('{} {}', icon, obj.email)
+    def email_column(self, obj):
+        return obj.email
     
     @admin.display(description='ФИО', ordering='last_name')
-    def full_name_display(self, obj):
+    def full_name_column(self, obj):
         name = obj.get_full_name()
         if not name:
-            return format_html('<span style="color: #999;">Не указано</span>')
+            return '—'
         return name
     
     @admin.display(description='Телефон')
-    def phone_display(self, obj):
+    def phone_column(self, obj):
         if not obj.phone:
-            return format_html('<span style="color: #999;">—</span>')
-        clean_phone = ''.join(filter(str.isdigit, obj.phone))
-        return format_html(
-            '<a href="tel:+{}" style="text-decoration: none; color: #007bff;"> {}</a>',
-            clean_phone[-10:],
-            obj.phone
-        )
+            return '—'
+        return obj.phone
     
-    @admin.display(description='Тип пользователя')
-    def user_type_display(self, obj):
-        types = []
-        if obj.is_trainer:
-            types.append(('Тренер', '#ff6b6b'))
-        if obj.is_client:
-            types.append(('Клиент', '#4ecdc4'))
-        if obj.is_superuser:
-            types.append(('Админ', '#ff9ff3'))
-        
-        if not types:
-            return format_html('<span style="color: #999;">—</span>')
-        
-        html_parts = []
-        for label, color in types:
-            html_parts.append(
-                f'<span style="background: {color}; color: white; '
-                f'padding: 2px 6px; border-radius: 3px; margin-right: 3px; '
-                f'font-size: 12px;">{label}</span>'
-            )
-        
-        return format_html(' '.join(html_parts))
+    @admin.display(description='Роль', ordering='role')
+    def role_display(self, obj):
+        return obj.get_role_display()
     
-    @admin.display(description='Активен', boolean=True)
-    def is_active_display(self, obj):
-        if obj.is_active:
-            return format_html(
-                '<span style="color: green; font-weight: bold;">✓</span>'
-            )
-        return format_html(
-            '<span style="color: red; font-weight: bold;">✗</span>'
-        )
-    
-    @admin.display(description='Дата регистрации', ordering='date_joined')
-    def date_joined_short(self, obj):
-        now = timezone.now()
-        delta = now - obj.date_joined
-        
-        if delta.days == 0:
-            return "Сегодня"
-        elif delta.days == 1:
-            return "Вчера"
-        elif delta.days < 7:
-            return f"{delta.days} дн. назад"
-        
-        return obj.date_joined.strftime('%d.%m.%y')
-    
-    @admin.display(description='Последний вход')
-    def last_login_display(self, obj):
-        if not obj.last_login:
-            return format_html('<span style="color: #999;">Никогда</span>')
-        
-        now = timezone.now()
-        delta = now - obj.last_login
-        
-        if delta.days == 0:
-            if delta.seconds < 3600:
-                return f"{delta.seconds // 60} мин. назад"
-            return f"{delta.seconds // 3600} ч. назад"
-        
-        return obj.last_login.strftime('%d.%m %H:%M')
-    
-    @admin.display(description='Рейтинг', ordering='trainer_rating')
-    def trainer_rating_stars(self, obj):
-        if not obj.is_trainer or obj.trainer_rating == 0:
-            return format_html('<span style="color: #999;">—</span>')
-        
-        stars = ''
-        full_stars = int(obj.trainer_rating)
-        half_star = obj.trainer_rating - full_stars >= 0.5
-        
-        for i in range(5):
-            if i < full_stars:
-                stars += '⭐'
-            elif i == full_stars and half_star:
-                stars += '✨'
-            else:
-                stars += '☆'
-        
-        return format_html('{} <small style="color: #666;">{:.1f}</small>', stars, obj.trainer_rating)
+    @admin.display(description='Регистрация', ordering='date_joined')
+    def registration_date(self, obj):
+        return obj.date_joined.strftime('%d.%m.%Y')
     
     @admin.display(description='Возраст')
-    def age_display(self, obj):
+    def age_calculated(self, obj):
         if not obj.birth_date:
-            return "Не указано"
+            return '—'
         
         today = timezone.now().date()
         age = today.year - obj.birth_date.year
-
+        
         if today.month < obj.birth_date.month or (today.month == obj.birth_date.month and today.day < obj.birth_date.day):
             age -= 1
         
-        return f"{age} лет"
-    age_display.short_description = 'Возраст'
+        return f'{age} лет'
     
-    @admin.display(description='Статус тренера')
-    def trainer_status_display(self, obj):
-        if not obj.is_trainer:
-            return format_html('<span style="color: #999;">Не тренер</span>')
-        
-        if obj.is_available:
-            if hasattr(obj, 'is_busy') and obj.is_busy:
-                return format_html(
-                    '<span style="color: orange; font-weight: bold;">'
-                    'Занят (ведет тренировку)'
-                    '</span>'
-                )
-            return format_html(
-                '<span style="color: green; font-weight: bold;">'
-                'Доступен для записи'
-                '</span>'
-            )
-        else:
-            return format_html(
-                '<span style="color: red; font-weight: bold;">'
-                'Не доступен'
-                '</span>'
-            )
-    
-    @admin.display(description='Превью аватара')
+    @admin.display(description='Аватар')
     def avatar_preview(self, obj):
         if obj.avatar:
             return format_html(
-                '<img src="{}" style="max-width: 200px; max-height: 200px; '
-                'border-radius: 10px; border: 2px solid #ddd;" />',
+                '<img src="{}" style="max-width: 200px; max-height: 200px;">',
                 obj.avatar.url
             )
-        return format_html(
-            '<div style="width: 200px; height: 200px; background: #f0f0f0; '
-            'border-radius: 10px; display: flex; align-items: center; '
-            'justify-content: center; color: #999; border: 2px dashed #ccc;">'
-            'Нет аватара'
-            '</div>'
-        )
+        return '—'
     
-    @admin.display(description='Информация о пароле')
+    @admin.display(description='Пароль')
     def password_info(self, obj):
-        return format_html(
-            '<div style="background: #f8f9fa; padding: 10px; border-radius: 5px; '
-            'border: 1px solid #dee2e6;">'
-            '<strong>Пароль хранится в зашифрованном виде</strong><br>'
-            '<small style="color: #666;">'
-            'Алгоритм: PBKDF2 SHA256<br>'
-            'Длина хэша: {} символов<br>'
-            '<a href="../password/" style="color: #007bff;">Изменить пароль</a>'
-            '</small>'
-            '</div>',
-            len(obj.password)
+        if obj.pk:
+            return format_html(
+                '<a href="{}">Изменить пароль</a>',
+                reverse('admin:auth_user_password_change', args=[obj.pk])
+            )
+        return ''
+    
+    # ============== ФОРМЫ ==============
+    
+    def get_fieldsets(self, request, obj=None):
+        """Поля для редактирования существующего пользователя"""
+        fieldsets = [
+            (None, {
+                'fields': ('email', 'password', 'password_info')
+            }),
+            ('Личные данные', {
+                'fields': (
+                    ('first_name', 'last_name'),
+                    'birth_date',
+                    'age_calculated',
+                    'phone',
+                    'avatar',
+                    'avatar_preview',
+                )
+            }),
+            ('Роль и доступ', {
+                'fields': ('role', 'is_staff', 'is_superuser', 'is_active')
+            }),
+            ('Права доступа', {
+                'fields': ('groups', 'user_permissions'),
+                'classes': ('collapse',)
+            }),
+            ('Системная информация', {
+                'fields': ('last_login', 'date_joined'),
+                'classes': ('collapse',)
+            }),
+        ]
+        
+        # Добавляем поля тренера только если пользователь тренер
+        if obj and obj.role == User.Role.TRAINER:
+            fieldsets.insert(3, ('Данные тренера', {
+                'fields': ('specialization', 'work_experience', 'trainer_rating', 'is_available')
+            }))
+        
+        return tuple(fieldsets)
+    
+    def get_add_fieldsets(self, request, obj=None):
+        """Поля для создания нового пользователя - ВСЕГДА показываем все поля"""
+        return (
+            (None, {
+                'classes': ('wide',),
+                'fields': ('email', 'password1', 'password2'),
+            }),
+            ('Личные данные', {
+                'fields': ('first_name', 'last_name', 'birth_date', 'phone', 'avatar'),
+            }),
+            ('Роль и доступ', {
+                'fields': ('role', 'is_staff', 'is_superuser', 'is_active'),
+            }),
+            ('Данные тренера (только для тренеров)', {
+                'fields': ('specialization', 'work_experience', 'trainer_rating', 'is_available'),
+                'classes': ('trainer-fields',),
+            }),
         )
     
+    # ============== JavaScript для динамического отображения ==============
     
-    ordering = ('-date_joined',)
+    class Media:
+        js = ('admin/js/user_admin.js',)
     
-    list_per_page = 25
-    
-    preserve_filters = True
-    
-    show_full_result_count = True
-    
-    
-    actions = ['make_trainer', 'make_client', 'deactivate_users']
-    
-    @admin.action(description='Сделать тренером')
-    def make_trainer(self, request, queryset):
-        updated = queryset.update(is_trainer=True)
-        self.message_user(request, f'{updated} пользователей назначены тренерами')
-    
-    @admin.action(description='Сделать клиентом')
-    def make_client(self, request, queryset):
-        updated = queryset.update(is_client=True, is_trainer=False)
-        self.message_user(request, f'{updated} пользователей назначены клиентами')
-    
-    @admin.action(description='Деактивировать')
-    def deactivate_users(self, request, queryset):
-        updated = queryset.update(is_active=False)
-        self.message_user(request, f'{updated} пользователей деактивировано')
+    def render_change_form(self, request, context, add=False, change=False, form_url='', obj=None):
+        # Добавляем в контекст флаг, что это форма создания
+        context['is_add_form'] = add
+        return super().render_change_form(request, context, add, change, form_url, obj)

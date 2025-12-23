@@ -1,0 +1,16 @@
+/* Плавное появление/скрытие полей тренера */
+.trainer-fields {
+    transition: all 0.3s ease;
+    overflow: hidden;
+}
+
+/* Подсветка обязательных полей для тренера */
+.trainer-required label:after {
+    content: " *";
+    color: #ba2121;
+}
+
+/* Стили для поля роли */
+#id_role {
+    width: 200px;
+}
