@@ -1,15 +1,16 @@
-from django.contrib.auth.models import AbstractUser, Group, Permission
+from django.contrib.auth.models import AbstractUser, Group, Permission, BaseUserManager
 from django.db import models
 
 class User(AbstractUser):
     email = models.EmailField(unique=True, verbose_name='Email')
 
-    username = None 
+    username = models.CharField(max_length=150, unique=False, blank=True, null=True)
+
     first_name = models.CharField(max_length=150)
     last_name = models.CharField(max_length=150)
 
     USERNAME_FIELD = 'email'
-    REQUIRED_FIELDS = ['first_name', 'last_name']
+    REQUIRED_FIELDS = ['username', 'first_name', 'last_name']
     
     groups = models.ManyToManyField(
         Group,
@@ -37,6 +38,7 @@ class User(AbstractUser):
         CLIENT = 'client', 'Клиент'
         TRAINER = 'trainer', 'Тренер'
         MANAGER = 'manager', 'Менеджер'
+        ADMIN = 'admin', 'Админ'
 
 
     role = models.CharField(
@@ -64,3 +66,17 @@ class User(AbstractUser):
             return False
         from schedule.models import Exercise
         return Exercise.objects.filter(coach=self, status=Exercise.Status.ONGOING).exists()
+    
+    @property
+    def is_trainer(self):
+        return self.role == self.Role.TRAINER
+    
+    def save(self, *args, **kwargs):
+        if not self.username:
+            self.username = self.email.split('@')[0] 
+        if not self.is_trainer:
+            self.specialization = None
+            self.work_experience = 0
+            self.trainer_rating = 0.0
+            self.is_available = True
+        super().save(*args, **kwargs)
