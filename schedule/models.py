@@ -1,4 +1,6 @@
 from django.db import models
+import datetime
+from users.models import User
 from django.core.exceptions import ValidationError
 # Create your models here.
 class Exercise(models.Model):
@@ -7,7 +9,7 @@ class Exercise(models.Model):
         on_delete=models.PROTECT,
         related_name='coached_exercises',
         verbose_name='Тренер',
-        limit_choices_to={'is_trainer': True},
+        limit_choices_to={'role': User.Role.TRAINER},
         help_text='Тренер, проводящий занятие'
     )
 
@@ -19,7 +21,7 @@ class Exercise(models.Model):
         help_text='Клуб, в котором проходит занятие'
     )
 
-    WorkoutType = models.ForeignKey(
+    workout_type = models.ForeignKey(
         'services.WorkoutType',
         on_delete=models.PROTECT,
         related_name='exercises',
@@ -35,7 +37,6 @@ class Exercise(models.Model):
 
 
     start_datetime = models.DateTimeField()
-    end_datetime = models.DateTimeField()
 
     max_participants = models.IntegerField(default=10)
     current_participants = models.IntegerField(default=0,editable=False)
@@ -49,10 +50,6 @@ class Exercise(models.Model):
             models.Index(fields=['coach', 'start_datetime']),
         ]
         constraints = [
-            models.CheckConstraint(
-                condition=models.Q(end_datetime__gt=models.F('start_datetime')),
-                name='end_after_start'
-            ),
             models.CheckConstraint(
                 condition=models.Q(current_participants__lte=models.F('max_participants')),
                 name='participants_within_limit'
@@ -69,17 +66,19 @@ class Exercise(models.Model):
     
     def clean(self):
         super().clean()
-    
-        if self.end_datetime <= self.start_datetime:
-            raise ValidationError({
-                'end_datetime': 'Время окончания должно быть позже времени начала'
-            })
         
-  
         if self.current_participants > self.max_participants:
             raise ValidationError({
                 'current_participants': f'Количество участников ({self.current_participants}) превышает лимит ({self.max_participants})'
             })
+        
+    @property
+    def end_datetime(self):
+        if self.start_datetime and self.workout_type and self.workout_type.duration_minutes:
+            return self.start_datetime + datetime.timedelta(
+                minutes=self.workout_type.duration_minutes
+            )
+        return None
     
     @property
     def duration_minutes(self):

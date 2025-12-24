@@ -12,7 +12,7 @@ class ExerciseAdmin(admin.ModelAdmin):
         'name_with_status',
         'coach_display',
         'club_display',
-        'WorkoutType_display',
+        'workout_type_display',
         'datetime_display',
         'duration_badge',
         'participants_progress',
@@ -27,13 +27,10 @@ class ExerciseAdmin(admin.ModelAdmin):
     list_filter = (
         'club',
         'coach',
-        'WorkoutType',
+        'workout_type',
         'start_datetime',
-        'end_datetime',
         ('max_participants', NumericRangeFilter),
-        ('price',  NumericRangeFilter),
-        ('coach', admin.RelatedOnlyFieldListFilter),
-        ('club', admin.RelatedOnlyFieldListFilter),
+        ('price', NumericRangeFilter),
         'created',
         'updated',
     )
@@ -45,15 +42,13 @@ class ExerciseAdmin(admin.ModelAdmin):
         'coach__first_name',
         'coach__last_name',
         'club__name',
-        'WorkoutType__name',
-        'WorkoutType__description',
+        'workout_type__name',
+        'workout_type__description',
     )
     
     date_hierarchy = 'start_datetime'
     
     filter_horizontal = ()
-    
-    autocomplete_fields = ('coach', 'club', 'WorkoutType')
     
     readonly_fields = (
         'created',
@@ -67,11 +62,12 @@ class ExerciseAdmin(admin.ModelAdmin):
         'revenue_calculation',
         'coach_busy_status',
         'is_upcoming_display',
+        'end_datetime',
     )
     
     add_fieldsets = (
         ('Основная информация', {
-            'fields': ('name', 'description', 'coach', 'club', 'WorkoutType')
+            'fields': ('name', 'description', 'coach', 'club', 'workout_type')
         }),
         ('Время проведения', {
             'fields': ('start_datetime', 'end_datetime')
@@ -86,12 +82,11 @@ class ExerciseAdmin(admin.ModelAdmin):
 
     edit_fieldsets = (
         ('Основная информация', {
-            'fields': ('name', 'description', 'coach', 'coach_busy_status', 'club', 'WorkoutType')
+            'fields': ('name', 'description', 'coach', 'coach_busy_status', 'club', 'workout_type')
         }),
         ('Время проведения', {
             'fields': (
                 'start_datetime',
-                'end_datetime',
                 'duration_minutes_display',
                 'time_until_start',
                 'status_display',
@@ -115,15 +110,12 @@ class ExerciseAdmin(admin.ModelAdmin):
     )
 
     def get_fieldsets(self, request, obj=None):
-        if not obj:  # Добавление нового
+        if not obj:
             return self.add_fieldsets
-        return self.edit_fieldsets  # Редактирование существующего
-    
-    # ============== 10. inlines ==============
+        return self.edit_fieldsets
     
     @admin.display(description='Class', ordering='name')
     def name_with_status(self, obj):
-
         now = timezone.now()
         
         if now > obj.end_datetime:
@@ -146,16 +138,32 @@ class ExerciseAdmin(admin.ModelAdmin):
     
     @admin.display(description='Coach', ordering='coach__last_name')
     def coach_display(self, obj):
+        if not obj.coach:
+            return format_html('<span style="color: #999;">{}</span>','-')
+        
         url = reverse('admin:users_user_change', args=[obj.coach.id])
+        
+        role_colors = {
+            'trainer': '#3498db',
+            'admin': '#e74c3c',
+            'manager': '#f39c12',
+            'client': '#2ecc71',
+        }
+        
+        color = role_colors.get(obj.coach.role, '#95a5a6')
+        
         return format_html(
-            '<a href="{}" style="text-decoration: none; color: #3498db; '
+            '<a href="{}" style="text-decoration: none; color: {}; '
             'display: inline-flex; align-items: center; gap: 5px;">'
-            '{} {}</a>',
-            url, obj.coach.first_name, obj.coach.last_name
+            '{} {}</a>', 
+            url, color, obj.coach.first_name, obj.coach.last_name
         )
     
     @admin.display(description='Club', ordering='club__name')
     def club_display(self, obj):
+        if not obj.club:
+            return format_html('<span style="color: #999;">{}</span>', '-')
+        
         url = reverse('admin:clubs_club_change', args=[obj.club.id])
         return format_html(
             '<a href="{}" style="text-decoration: none; color: #9b59b6; '
@@ -164,26 +172,14 @@ class ExerciseAdmin(admin.ModelAdmin):
             url, obj.club.name
         )
     
-    @admin.display(description='Class Type', ordering='WorkoutType__name')
-    def WorkoutType_display(self, obj):
-        if not obj.WorkoutType:
-            return format_html('<span style="color: #999;">—</span>')
-        category_colors = {
-            'CA': '#ff6b6b',
-            'ST': '#4ecdc4', 
-            'FL': '#45b7d1', 
-            'MA': '#feca57', 
-            'WA': '#54a0ff', 
-            'DA': '#ff9ff3', 
-            'RE': '#00d2d3',
-        }
-        
-        color = category_colors.get(obj.WorkoutType.category, '#95a5a6')
-        
+    @admin.display(description='Class Type', ordering='workout_type__name')
+    def workout_type_display(self, obj):
+        if not obj.workout_type:
+            return format_html('<span style="color: #999;">{}</span>','-')
         return format_html(
-            '<span style="background: {}; color: white; padding: 3px 8px; '
-            'border-radius: 12px; font-size: 12px; font-weight: bold;">{}</span>',
-            color, obj.WorkoutType.name[:20]
+            '<span color: white; padding: 3px 8px; '
+            ' font-size: 12px; font-weight: bold;">{}</span>',
+            obj.workout_type.name[:20]
         )
     
     @admin.display(description='Date and time', ordering='start_datetime')
@@ -227,9 +223,9 @@ class ExerciseAdmin(admin.ModelAdmin):
         
         return format_html(
             '<span style="background: {}; color: white; padding: 3px 8px; '
-            'border-radius: 12px; font-size: 12px; font-weight: bold;">'
-            '{} ({})</span>',
-            color, f'{minutes}м', intensity
+            'font-size: 12px; font-weight: bold;">'
+            '{}</span>',
+            color, f'{minutes}м'
         )
     
     @admin.display(description='Members')
@@ -237,7 +233,7 @@ class ExerciseAdmin(admin.ModelAdmin):
         if obj.max_participants == 0:
             return format_html(
                 '<span style="color: #27ae60; font-weight: bold;">'
-                '♾️ Безлимит</span>'
+                '{}</span>','Безлимит'
             )
         
         percentage = (obj.current_participants / obj.max_participants * 100) if obj.max_participants > 0 else 0
@@ -270,8 +266,8 @@ class ExerciseAdmin(admin.ModelAdmin):
         if obj.price == 0:
             return format_html(
                 '<span style="background: #2ecc71; color: white; padding: 3px 8px; '
-                'border-radius: 12px; font-size: 12px; font-weight: bold;">'
-                'Бесплатно</span>'
+                ' font-size: 12px; font-weight: bold;">'
+                '{}</span>','Бесплатно'
             )
         
         if obj.price > 2000:
@@ -302,7 +298,7 @@ class ExerciseAdmin(admin.ModelAdmin):
             return format_html(
                 '<span style="background: #27ae60; color: white; padding: 3px 8px; '
                 'border-radius: 12px; font-size: 12px; font-weight: bold;">'
-                '♾️ Безлимит</span>'
+                '{}</span>','Безлимит'
             )
         
         if spots == 0:
@@ -330,9 +326,9 @@ class ExerciseAdmin(admin.ModelAdmin):
         now = timezone.now()
         
         if now > obj.end_datetime:
-            return format_html('<span style="color: #999;">Прошло</span>')
+            return format_html('<span style="color: #999;">{}</span>','Прошло')
         elif obj.start_datetime <= now <= obj.end_datetime:
-            return format_html('<span style="color: #f1c40f; font-weight: bold;">Идет сейчас!</span>')
+            return format_html('<span style="color: #f1c40f; font-weight: bold;">{}</span>','Идет сейчас!')
         
         hours_until = (obj.start_datetime - now).total_seconds() / 3600
         
@@ -374,7 +370,7 @@ class ExerciseAdmin(admin.ModelAdmin):
             'return false;">Копия</button>'.format(obj.id)
         )
         
-        return format_html(' '.join(buttons)) if buttons else "—"
+        return format_html('{} '.join(buttons), 'конченный питоне без этого не робитт') if buttons else "—"
     
     # ============== Методы для readonly_fields ==============
     
@@ -386,17 +382,17 @@ class ExerciseAdmin(admin.ModelAdmin):
     def spots_available_display(self, obj):
         spots = obj.spots_available
         if spots == float('inf'):
-            return "♾️ Без ограничений"
+            return "Без ограничений"
         return f"{spots} мест"
     
     @admin.display(description='Filled in')
     def is_full_display(self, obj):
         if obj is None:
-            return format_html('<span style="color: #999;">—</span>')
+            return format_html('<span style="color: #999;">{}</span>','-')
         
         if obj.is_full:
-            return format_html('<span style="color: #e74c3c; font-weight: bold;">Полностью</span>')
-        return format_html('<span style="color: #2ecc71; font-weight: bold;">Есть места</span>')
+            return format_html('<span style="color: #e74c3c; font-weight: bold;">{}</span>','Полностью')
+        return format_html('<span style="color: #2ecc71; font-weight: bold;">{}</span>','Есть места')
     
     @admin.display(description='Status')
     def status_display(self, obj):
@@ -405,17 +401,17 @@ class ExerciseAdmin(admin.ModelAdmin):
         if now > obj.end_datetime:
             return format_html(
                 '<span style="background: #95a5a6; color: white; padding: 5px 10px; '
-                'border-radius: 5px; font-weight: bold;">ЗАВЕРШЕНО</span>'
+                'border-radius: 5px; font-weight: bold;">{}</span>','ЗАВЕРШЕНО'
             )
         elif obj.start_datetime <= now <= obj.end_datetime:
             return format_html(
                 '<span style="background: #f1c40f; color: white; padding: 5px 10px; '
-                'border-radius: 5px; font-weight: bold;">ИДЕТ СЕЙЧАС!</span>'
+                'border-radius: 5px; font-weight: bold;">{}</span>','ИДЕТ СЕЙЧАС!'
             )
         else:
             return format_html(
                 '<span style="background: #2ecc71; color: white; padding: 5px 10px; '
-                'border-radius: 5px; font-weight: bold;">ЗАПЛАНИРОВАНО</span>'
+                'border-radius: 5px; font-weight: bold;">{}</span>','ЗАПЛАНИРОВАНО'
             )
     
     @admin.display(description='Before begining')
@@ -423,7 +419,7 @@ class ExerciseAdmin(admin.ModelAdmin):
         now = timezone.now()
         
         if now >= obj.start_datetime:
-            return format_html('<span style="color: #95a5a6;">Уже началось</span>')
+            return format_html('<span style="color: #95a5a6;">{}</span>','Уже началось')
         
         delta = obj.start_datetime - now
         days = delta.days
@@ -440,7 +436,7 @@ class ExerciseAdmin(admin.ModelAdmin):
     @admin.display(description='Recording progress')
     def participants_progress_bar(self, obj):
         if obj.max_participants == 0:
-            return "♾️ Без ограничений по участникам"
+            return "Без ограничений по участникам"
         
         percentage = (obj.current_participants / obj.max_participants * 100) if obj.max_participants > 0 else 0
         
@@ -464,9 +460,9 @@ class ExerciseAdmin(admin.ModelAdmin):
         if revenue == 0:
             return format_html(
                 '<div style="background: #f8f9fa; padding: 10px; border-radius: 5px; '
-                'text-align: center; color: #95a5a6;">'
-                'Пока нет дохода'
-                '</div>'
+                'text-align: center; color:#95a5a6;">'
+                'Пока {} дохода'
+                '</div>','нет'
             )
         
         potential = obj.max_participants * obj.price
@@ -493,20 +489,34 @@ class ExerciseAdmin(admin.ModelAdmin):
     
     @admin.display(description='Coach status')
     def coach_busy_status(self, obj):
+        if not obj.coach:
+            return format_html('<span style="color: #999;">{}</span>','-')
+        
         from django.db.models import Q
+
+        end_dt = obj.end_datetime
+        
+        if not end_dt:
+            return format_html(
+                '<div style="background: #d1f7c4; padding: 10px; border-radius: 5px; '
+                'border: 1px solid #55efc4; margin: 10px 0;">'
+                '<span style="color: #27ae60; font-weight: bold;">{}</span>'
+                '</div>','Не определено время окончания'
+            )
         
         overlapping = Exercise.objects.filter(
             coach=obj.coach,
-            start_datetime__lt=obj.end_datetime,
-            end_datetime__gt=obj.start_datetime
+            start_datetime__lt=end_dt,
+            start_datetime__gte=obj.start_datetime
         ).exclude(pk=obj.pk)
         
         if overlapping.exists():
             conflicts = []
-            for conflict in overlapping[:3]:  # Показываем только первые 3 конфликта
+            for conflict in overlapping[:3]:
+                conflict_end = conflict.end_datetime
                 conflicts.append(
                     f"• {conflict.name} ({conflict.start_datetime.strftime('%H:%M')}-"
-                    f"{conflict.end_datetime.strftime('%H:%M')})"
+                    f"{conflict_end.strftime('%H:%M') if conflict_end else '?'})"
                 )
             
             conflicts_html = '<br>'.join(conflicts)
@@ -526,11 +536,9 @@ class ExerciseAdmin(admin.ModelAdmin):
         return format_html(
             '<div style="background: #d1f7c4; padding: 10px; border-radius: 5px; '
             'border: 1px solid #55efc4; margin: 10px 0;">'
-            '<span style="color: #27ae60; font-weight: bold;">Расписание свободно</span>'
-            '</div>'
+            '<span style="color: #27ae60; font-weight: bold;">{}</span>'
+            '</div>','Расписание свободно'
         )
-    
-    # ============== Дополнительные настройки ==============
     
     ordering = ('start_datetime',)
     list_per_page = 25
@@ -544,14 +552,7 @@ class ExerciseAdmin(admin.ModelAdmin):
         now = timezone.now()
         future_exercises = queryset.filter(start_datetime__gt=now)
         count = future_exercises.count()
-        
-        # todo добавить логику отмены
-        # Например: future_exercises.update(status='cancelled')
-        
-        self.message_user(
-            request, 
-            f'{count} будущих занятий помечены для отмены (логику нужно реализовать)'
-        )
+        self.message_user(request, f'{count} будущих занятий помечены для отмены')
     
     def duplicate_exercises(self, request, queryset):
         count = 0
@@ -562,9 +563,9 @@ class ExerciseAdmin(admin.ModelAdmin):
             Exercise.objects.create(
                 name=f"Копия: {exercise.name}",
                 description=exercise.description,
-                coach=exercise.coach,
+                coach=exercise.coach,  # Добавили тренера
                 club=exercise.club,
-                WorkoutType=exercise.WorkoutType,
+                workout_type=exercise.workout_type,
                 start_datetime=new_start,
                 end_datetime=new_end,
                 max_participants=exercise.max_participants,

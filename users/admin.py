@@ -7,19 +7,18 @@ from .models import User
 class CustomUserAdmin(UserAdmin):
     """Кастомная админка для модели User"""
     
-    # Поля, отображаемые в списке пользователей
+    # Поля в списке пользователей
     list_display = (
         'email', 
-        'full_name', 
         'role', 
-        'is_trainer',
+        'phone',
+        'is_available',
+        'trainer_rating',
         'is_staff', 
-        'is_superuser', 
         'is_active',
-        'is_busy'
+        'date_joined'
     )
     
-    # Поля для фильтрации
     list_filter = (
         'role',
         'is_staff', 
@@ -29,7 +28,6 @@ class CustomUserAdmin(UserAdmin):
         'date_joined'
     )
     
-    # Поля для поиска
     search_fields = (
         'email',
         'first_name',
@@ -38,16 +36,12 @@ class CustomUserAdmin(UserAdmin):
         'specialization'
     )
     
-    # Поля, по которым можно кликнуть в списке
-    list_display_links = ('email', 'full_name')
+    list_display_links = ('email',)
     
-    # Упорядочивание
     ordering = ('-date_joined', 'email')
+    list_per_page = 50
     
-    # Количество элементов на странице
-    list_per_page = 25
-    
-    # Группировка полей в форме редактирования
+    # --- ПРИ РЕДАКТИРОВАНИИ ---
     fieldsets = (
         (None, {'fields': ('email', 'password')}),
         (_('Персональная информация'), {
@@ -85,7 +79,7 @@ class CustomUserAdmin(UserAdmin):
         }),
     )
     
-    # Поля при создании пользователя
+    # --- ПРИ СОЗДАНИИ НОВОГО ПОЛЬЗОВАТЕЛЯ ---
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
@@ -97,7 +91,15 @@ class CustomUserAdmin(UserAdmin):
                 'password2',
                 'role',
                 'phone',
-                'birth_date'
+                'birth_date',
+                'avatar',
+                'specialization',
+                'work_experience',
+                'trainer_rating',
+                'is_available',
+                'is_active',
+                'is_staff',
+                'is_superuser',
             ),
         }),
     )
@@ -111,24 +113,56 @@ class CustomUserAdmin(UserAdmin):
         'is_busy'
     )
     
-    # Настройка отображения связанных объектов
     filter_horizontal = ('groups', 'user_permissions',)
     
-    # Дополнительные методы для отображения в списке
+    # Кастомные методы
     def full_name(self, obj):
         return obj.full_name
     full_name.short_description = _('Полное имя')
     
     def is_trainer(self, obj):
         return obj.is_trainer
-    is_trainer.short_description = _('Тренер?')
+    is_trainer.short_description = _('Тренер')
     is_trainer.boolean = True
     
     def is_busy(self, obj):
         return obj.is_busy
-    is_busy.short_description = _('Занят?')
+    is_busy.short_description = _('Занят')
     is_busy.boolean = True
+    
+    # Умное сохранение в админке
+    def save_model(self, request, obj, form, change):
+        """Автоматически очищаем поля тренера если роль не 'тренер'"""
+        if obj.role != User.Role.TRAINER:
+            obj.specialization = None
+            obj.work_experience = 0
+            obj.trainer_rating = 0.0
+            obj.is_available = True
+        super().save_model(request, obj, form, change)
+    
+    # Динамические поля в зависимости от роли
+    def get_fieldsets(self, request, obj=None):
+        """Динамически меняем fieldsets в зависимости от наличия объекта"""
+        if not obj:
+            # При создании используем add_fieldsets
+            return self.add_fieldsets
+        return super().get_fieldsets(request, obj)
+    
+    def get_form(self, request, obj=None, **kwargs):
+        """Динамически меняем форму в зависимости от роли"""
+        form = super().get_form(request, obj, **kwargs)
+        
+        # Если это создание нового пользователя или редактирование существующего
+        if not obj:
+            # При создании показываем все поля из add_fieldsets
+            pass
+        else:
+            # При редактировании можно добавить логику скрытия полей
+            # в зависимости от роли
+            pass
+            
+        return form
 
 
-# Регистрация модели в админке
+# Регистрация модели
 admin.site.register(User, CustomUserAdmin)

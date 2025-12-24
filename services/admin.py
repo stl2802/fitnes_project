@@ -112,7 +112,7 @@ class WorkoutTypeAdmin(admin.ModelAdmin):
         color = colors.get(obj.category, '#999')
         return format_html(
             '<span style="background: {}; color: white; padding: 3px 8px; '
-            'border-radius: 12px; font-size: 12px; font-weight: bold;">{}</span>',
+            ' font-size: 12px; font-weight: bold;">{}</span>',
             color, obj.get_category_display()
         )
     
@@ -121,16 +121,16 @@ class WorkoutTypeAdmin(admin.ModelAdmin):
         if obj is None or not obj.difficulty:
             return mark_safe('<span style="color: #999;">—</span>')
         difficulty_data = {
-            'BG': ( 'Для начинающих', '#2ecc71'),
-            'IM': ( 'Для любителей', '#f1c40f'),
-            'AD': ( 'Для продвинутых', '#e74c3c'),
+            'BG': ( 'начинающих', '#2ecc71'),
+            'IM': ( 'любителей', '#f1c40f'),
+            'AD': ( 'продвинутых', '#e74c3c'),
             'EX': ( 'Трымбалон', '#2c3e50'),
         }
         text, color = difficulty_data.get(obj.difficulty, ('Неизвестно', '#999'))
         
         return format_html(
             '<span style="display: inline-flex; align-items: center; gap: 5px; '
-            'background: {}; color: white; padding: 3px 10px; border-radius: 15px; '
+            'background: {}; color: white; padding: 3px 10px; '
             'font-size: 12px; font-weight: bold;">{}</span>',
             color, text
         )
@@ -215,19 +215,19 @@ class WorkoutTypeAdmin(admin.ModelAdmin):
         
         if obj.rating >= 7:
             return format_html(
-                '<span style="color: #e74c3c; font-weight: bold;">ПОПУЛЯРНА!</span>'
+                '<span style="color: #e74c3c; font-weight: bold;">{}</span>','ПОПУЛЯРНА!'
             )
         elif obj.rating >= 4:
             return format_html(
-                '<span style="color: #27ae60; font-weight: bold;">Норм</span>'
+                '<span style="color: #27ae60; font-weight: bold;">{}</span>','Норм'
             )
         elif obj.rating >= 0:
             return format_html(
-                '<span style="color: #f39c12; font-weight: bold;">Среднек</span>'
+                '<span style="color: #f39c12; font-weight: bold;">{}</span>','Среднек'
             )
         else:
             return format_html(
-                '<span style="color: #7f8c8d; font-weight: bold;">Плохо</span>'
+                '<span style="color: #7f8c8d; font-weight: bold;">{}</span>','Плохо'
             )
     
     @admin.display(description='Обновлено', ordering='updated_at')

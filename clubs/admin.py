@@ -9,9 +9,7 @@ class ClubAdmin(admin.ModelAdmin):
         'address', 
         'phone', 
         'rating_display', 
-        'status',  # ← ДОБАВЬ ПОЛЕ status
-        'status_badge', 
-        'is_open_display',
+        'status',
         'created', 
         'updated'
     )
@@ -65,25 +63,7 @@ class ClubAdmin(admin.ModelAdmin):
             color,
             obj.rating
         )
-    
-    @admin.display(description='Статус', ordering='status')
-    def status_badge(self, obj):
-        """Отображение статуса в виде цветного бейджа"""
-        colors = {
-            Club.Status.OPEN: '#28a745',
-            Club.Status.REPAIR: '#ffc107',
-            Club.Status.CLOSE: '#dc3545',
-        }
-        return format_html(
-            '<span style="background-color: {}; color: white; padding: 3px 10px; '
-            'border-radius: 3px; font-size: 11px;">{}</span>',
-            colors.get(obj.status, '#6c757d'),
-            obj.get_status_display()
-        )
-    
-    @admin.display(description='Открыт?', boolean=True)
-    def is_open_display(self, obj):
-        return obj.is_open()
+
     
     @admin.display(description='Рейтинг звёздами')
     def rating_stars(self, obj):
