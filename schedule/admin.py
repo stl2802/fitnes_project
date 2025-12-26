@@ -4,10 +4,11 @@ from django.utils.html import format_html
 from django.utils import timezone
 from django.urls import reverse
 from .models import Exercise
+from simple_history.admin import SimpleHistoryAdmin
 
 
 @admin.register(Exercise)
-class ExerciseAdmin(admin.ModelAdmin):
+class ExerciseAdmin(SimpleHistoryAdmin):
     list_display = (
         'name_with_status',
         'coach_display',
@@ -21,6 +22,8 @@ class ExerciseAdmin(admin.ModelAdmin):
         'is_upcoming_display',
         'actions_column',
     )
+
+    history_list_display = ('workout_type', 'name')
     
     list_display_links = ('name_with_status', 'datetime_display')
     

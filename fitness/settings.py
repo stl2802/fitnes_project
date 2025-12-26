@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'clubs.apps.ClubsConfig',    
     'services.apps.ServicesConfig',
     'schedule.apps.ScheduleConfig',
+    'simple_history',
 ]
 
 AUTH_USER_MODEL = 'users.User'

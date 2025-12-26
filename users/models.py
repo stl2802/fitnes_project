@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser, Group, Permission, BaseUserManager
 from django.db import models
+from simple_history.models import HistoricalRecords
 
 class User(AbstractUser):
     email = models.EmailField(unique=True, verbose_name='Email')
@@ -20,6 +21,8 @@ class User(AbstractUser):
         related_name='custom_user_set',
         related_query_name='user',
     )
+
+    history = HistoricalRecords()
     
     user_permissions = models.ManyToManyField(
         Permission,

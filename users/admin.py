@@ -2,12 +2,10 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.utils.translation import gettext_lazy as _
 from .models import User
+from simple_history.admin import SimpleHistoryAdmin
 
 
-class CustomUserAdmin(UserAdmin):
-    """Кастомная админка для модели User"""
-    
-    # Поля в списке пользователей
+class CustomUserAdmin(SimpleHistoryAdmin, UserAdmin):
     list_display = (
         'email', 
         'role', 
@@ -18,6 +16,8 @@ class CustomUserAdmin(UserAdmin):
         'is_active',
         'username',
     )
+
+    history_list_display = ('email', 'role')
     
     list_filter = (
         'role',

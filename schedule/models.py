@@ -2,6 +2,7 @@ from django.db import models
 import datetime
 from users.models import User
 from django.core.exceptions import ValidationError
+from simple_history.models import HistoricalRecords
 # Create your models here.
 class Exercise(models.Model):
     coach = models.ForeignKey(
@@ -12,6 +13,8 @@ class Exercise(models.Model):
         limit_choices_to={'role': User.Role.TRAINER},
         help_text='Тренер, проводящий занятие'
     )
+
+    history = HistoricalRecords()
 
     club = models.ForeignKey(
         'clubs.Club',
