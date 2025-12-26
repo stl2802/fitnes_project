@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+{% block title %}{{ club.name }} - ArcGym{% endblock %}
+
+{% block content %}
+<div class="club-detail-container">
+  <!-- Заголовок с статусом -->
+  <div class="club-header">
+    <div class="club-status-badge">
+      {% if club.status == 'OP' %}
+        <span class="status-open"><i class="fas fa-door-open"></i> Открыт</span>
+      {% elif club.status == 'RP' %}
+        <span class="status-repair"><i class="fas fa-tools"></i> На ремонте</span>
+      {% else %}
+        <span class="status-closed"><i class="fas fa-door-closed"></i> Закрыт</span>
+      {% endif %}
+    </div>
+    
+    <h1 class="club-title">{{ club.name }}</h1>
+    
+    <div class="club-rating-large">
+      <i class="fas fa-star"></i>
+      <span>{{ club.rating }}</span>
+      <small>/5.0</small>
+    </div>
+  </div>
+
+  <!-- Основная информация -->
+  <div class="club-info-section">
+    <div class="info-card">
+      <h3><i class="fas fa-info-circle"></i> Информация о клубе</h3>
+      
+      <div class="info-grid">
+        <div class="info-item">
+          <i class="fas fa-map-marker-alt"></i>
+          <div>
+            <strong>Адрес:</strong>
+            <p>{{ club.address }}</p>
+          </div>
+        </div>
+        
+        {% if club.phone %}
+        <div class="info-item">
+          <i class="fas fa-phone"></i>
+          <div>
+            <strong>Телефон:</strong>
+            <p>{{ club.phone }}</p>
+          </div>
+        </div>
+        {% endif %}
+        
+        <div class="info-item">
+          <i class="fas fa-calendar-alt"></i>
+          <div>
+            <strong>Дата добавления:</strong>
+            <p>{{ club.created|date:"d.m.Y" }}</p>
+          </div>
+        </div>
+        
+        <div class="info-item">
+          <i class="fas fa-sync-alt"></i>
+          <div>
+            <strong>Последнее обновление:</strong>
+            <p>{{ club.updated|date:"d.m.Y H:i" }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Описание -->
+    <div class="description-card">
+      <h3><i class="fas fa-align-left"></i> Описание</h3>
+      <div class="club-description">
+        {{ club.desc|linebreaks }}
+      </div>
+    </div>
+
+    <!-- Дополнительная информация -->
+    <div class="meta-info">
+      <div class="meta-item">
+        <i class="fas fa-check-circle"></i>
+      </div>
+      {% if club.is_open %}
+      <div class="meta-item">
+        <i class="fas fa-check"></i>
+        <span>Сейчас открыт</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Кнопки действий -->
+  <div class="action-buttons">
+    <a href="{% url 'clubs:clubs_list' %}" class="btn-back">
+      <i class="fas fa-arrow-left"></i> К списку клубов
+    </a>
+    
+    {% if club.phone %}
+    <a href="tel:{{ club.phone }}" class="btn-call">
+      <i class="fas fa-phone"></i> Позвонить
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+.club-detail-container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 30px;
+    background: var(--white);
+    border-radius: 12px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+}
+
+.club-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 30px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--light-blue);
+}
+
+.club-title {
+    color: var(--dark-blue);
+    font-size: 2.2rem;
+    margin: 0;
+    flex-grow: 1;
+    padding: 0 20px;
+}
+
+.club-status-badge {
+    flex-shrink: 0;
+}
+
+.club-rating-large {
+    background: linear-gradient(135deg, var(--primary-blue), var(--dark-blue));
+    color: white;
+    padding: 12px 20px;
+    border-radius: 30px;
+    font-size: 1.4rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.club-rating-large i {
+    color: #ffd700;
+}
+
+.status-open, .status-repair, .status-closed {
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.status-open {
+    background-color: #e8f5e9;
+    color: #2e7d32;
+    border: 1px solid #c8e6c9;
+}
+
+.status-repair {
+    background-color: #fff3e0;
+    color: #ef6c00;
+    border: 1px solid #ffe0b2;
+}
+
+.status-closed {
+    background-color: #ffebee;
+    color: #c62828;
+    border: 1px solid #ffcdd2;
+}
+
+.info-card, .description-card {
+    background-color: #f9f9f9;
+    border-radius: 10px;
+    padding: 25px;
+    margin-bottom: 25px;
+    border-left: 4px solid var(--accent-blue);
+}
+
+.info-card h3, .description-card h3 {
+    color: var(--dark-blue);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+}
+
+.info-item {
+    display: flex;
+    gap: 15px;
+    align-items: flex-start;
+}
+
+.info-item i {
+    color: var(--secondary-blue);
+    font-size: 1.2rem;
+    margin-top: 3px;
+    flex-shrink: 0;
+}
+
+.info-item strong {
+    color: var(--dark-blue);
+    display: block;
+    margin-bottom: 5px;
+}
+
+.info-item p {
+    margin: 0;
+    color: #555;
+    line-height: 1.5;
+}
+
+.club-description {
+    line-height: 1.8;
+    color: #444;
+    font-size: 1.05rem;
+}
+
+.meta-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+}
+
+.meta-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--light-blue);
+    padding: 8px 15px;
+    border-radius: 20px;
+    color: var(--dark-blue);
+    font-size: 0.9rem;
+}
+
+.meta-item i {
+    color: var(--accent-blue);
+}
+
+.action-buttons {
+    display: flex;
+    gap: 15px;
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+}
+
+.btn-back, .btn-call {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 25px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: all 0.3s;
+}
+
+.btn-back {
+    background-color: var(--light-blue);
+    color: var(--primary-blue);
+    border: 1px solid var(--accent-blue);
+}
+
+.btn-back:hover {
+    background-color: var(--accent-blue);
+    color: white;
+}
+
+.btn-call {
+    background-color: var(--primary-blue);
+    color: white;
+}
+
+.btn-call:hover {
+    background-color: var(--dark-blue);
+    transform: translateY(-2px);
+}
+
+/* Адаптивность */
+@media (max-width: 768px) {
+    .club-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+    }
+    
+    .club-title {
+        padding: 0;
+        font-size: 1.8rem;
+    }
+    
+    .info-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+    }
+}
+</style>
+{% endblock %}

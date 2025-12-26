@@ -43,4 +43,4 @@ class Club(models.Model):
     
     def get_absolute_url(self):
         from django.urls import reverse
-        return reverse('club_detail', kwargs={'pk': self.pk})
+        return reverse('clubs:club_detail', kwargs={'pk': self.pk})

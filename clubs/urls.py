@@ -1,8 +1,8 @@
 from django.urls import path
 from . import views
 
-app_name = 'blog'
+app_name = 'clubs'
 urlpatterns = [
-    path('clubs/',),
-    path('club/<int:id>/<int:city>/<int:street>/detail',name='detail'),
+    path('', views.clubs_list, name='clubs_list'),
+    path('<int:pk>/detail/', views.club_detail, name='club_detail')
 ]

@@ -1,9 +1,9 @@
-from django.db import models
-import hashlib
+from django.db import models, transaction
 from django.conf import settings
 from django.utils import timezone
-from django.core.cache import cache
+import hashlib
 from django.utils.crypto import get_random_string
+from django.db.models import F
 # Create your models here.
 
 class ActiveManager(models.Manager):
@@ -16,6 +16,9 @@ class Membership(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='memberships', verbose_name='Владелец карты')
 
+    balance = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name='Баланс карты')
+    last_charge_date = models.DateTimeField(null=True, blank=True,verbose_name='Дата последнего списания')
+    months_in_debt = models.PositiveSmallIntegerField(default=0,verbose_name='Месяцев долга')
 
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
@@ -83,6 +86,10 @@ class Membership(models.Model):
     def save(self, *args, **kwargs):
         if not self.card_number and self.user:
             self.card_number = self.generate_card_number()
+
+        if not self.pk and not self.last_charge_date:
+            self.last_charge_date = timezone.now()
+
         super().save(*args, **kwargs)
     
     def freeze(self):
@@ -92,6 +99,42 @@ class Membership(models.Model):
     def unfreeze(self):
         self.status = self.Status.ACTIVE
         self.save()
+
+    @transaction.atomic
+    def charge_monthly_fee(self):
+        now = timezone.now()
+
+        Membership.objects.select_for_update().get(pk=self.pk)
+        
+        if self.last_charge_date and (now - self.last_charge_date).days < 30:
+            return False, "Следующее списание через: " + str(30 - (now - self.last_charge_date).days) + " дней"
+        
+        previous_balance = self.balance
+        self.balance = F('balance') - self.price
+        self.last_charge_date = now
+        
+        if self.balance < 0:
+            self.months_in_debt = F('months_in_debt') + 1
+        else:
+            self.months_in_debt = 0
+        
+        self.save(update_fields=['balance', 'last_charge_date', 'months_in_debt'])
+        
+        # Обновляем объект из БД для получения актуальных значений
+        self.refresh_from_db()
+        
+        if self.months_in_debt >= 2 and self.balance < 0:
+            self.status = self.Status.BLOCKED
+            self.save(update_fields=['status'])
+            return False, f"Карта заблокирована из-за долга в течение {self.months_in_debt} месяцев"
+        
+        return True, f"Списано {self.price} руб. Баланс: {self.balance} руб."
+    
+    def add_payment(self, amount):
+        self.balance = F('balance') + amount
+        self.months_in_debt = 0
+        self.save(update_fields=['balance', 'months_in_debt'])
+        self.refresh_from_db()
 
     def generate_card_number(self):
         """
@@ -173,3 +216,10 @@ class Payment(models.Model):
     
     def __str__(self):
         return f"Оплата {self.amount} за карту {self.membership.card_number}"
+    
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        super().save(*args, **kwargs)
+        
+        if is_new and self.is_confirmed:
+            self.membership.add_payment(self.amount)

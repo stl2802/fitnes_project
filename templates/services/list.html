@@ -1,0 +1,371 @@
+{% extends "base.html" %}
+{% block title %}Типы тренировок - ArcGym{% endblock %}
+
+{% block content %}
+<div class="workouts-container">
+    <h1 class="page-title"><i class="fas fa-dumbbell"></i> Виды тренировок</h1>
+    
+    <!-- Фильтры -->
+    <div class="filters-section">
+        <div class="filter-card">
+            <h3><i class="fas fa-filter"></i> Фильтры</h3>
+            
+            <div class="filter-group">
+                <h4>Категория:</h4>
+                <div class="filter-buttons">
+                    <a href="?category=" class="filter-btn {% if not request.GET.category %}active{% endif %}">
+                        Все
+                    </a>
+                    {% for value, label in categories %}
+                    <a href="?category={{ value }}" class="filter-btn {% if request.GET.category == value %}active{% endif %}">
+                        {{ label }}
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="filter-group">
+                <h4>Сортировка:</h4>
+                <div class="filter-buttons">
+                    <a href="?sort=-rating" class="filter-btn {% if request.GET.sort == '-rating' or not request.GET.sort %}active{% endif %}">
+                        По рейтингу
+                    </a>
+                    <a href="?sort=name" class="filter-btn {% if request.GET.sort == 'name' %}active{% endif %}">
+                        По названию
+                    </a>
+                    <a href="?sort=duration_minutes" class="filter-btn {% if request.GET.sort == 'duration_minutes' %}active{% endif %}">
+                        По длительности
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Список тренировок -->
+    <div class="workouts-grid">
+        {% for workout in workouts %}
+        <div class="workout-card {% if workout.is_easy %}workout-easy{% elif workout.is_hard %}workout-hard{% endif %}">
+            <div class="workout-card-header">
+                <div class="workout-category">
+                    <span class="category-badge">{{ workout.get_category_display }}</span>
+                </div>
+                <div class="workout-rating">
+                    <i class="fas fa-star"></i>
+                    <span>{{ workout.rating }}</span>
+                </div>
+            </div>
+            
+            <div class="workout-card-body">
+                <h3 class="workout-name">
+                    <a href="{% url 'services:services_detail' pk=workout.pk %}" class="workout-link">
+                        {{ workout.name }}
+                    </a>
+                </h3>
+                
+                <div class="workout-meta">
+                    <span class="difficulty-badge difficulty-{{ workout.difficulty|lower }}">
+                        <i class="fas fa-bolt"></i> {{ workout.get_difficulty_display }}
+                    </span>
+                    <span class="duration">
+                        <i class="far fa-clock"></i> {{ workout.duration_minutes }} мин
+                    </span>
+                    <span class="calories">
+                        <i class="fas fa-fire"></i> {{ workout.calories_burned }} ккал
+                    </span>
+                </div>
+                
+                <div class="workout-description">
+                    {{ workout.description|truncatewords:30 }}
+                </div>
+                
+                {% if workout.target_muscles %}
+                <div class="target-muscles">
+                    <strong>Мышцы:</strong> {{ workout.target_muscles }}
+                </div>
+                {% endif %}
+            </div>
+            
+            <div class="workout-card-footer">
+                <a href="{% url 'services:services_detail' pk=workout.pk %}" class="btn-details">
+                    <i class="fas fa-info-circle"></i> Подробнее
+                </a>
+            </div>
+        </div>
+        {% empty %}
+        <div class="no-workouts">
+            <i class="fas fa-dumbbell fa-3x"></i>
+            <h3>Тренировки не найдены</h3>
+            <p>Попробуйте изменить фильтры</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<style>
+.workouts-container {
+    padding: 20px;
+}
+
+.page-title {
+    color: var(--primary-blue);
+    margin-bottom: 30px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--accent-blue);
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.filters-section {
+    margin-bottom: 30px;
+}
+
+.filter-card {
+    background: var(--light-blue);
+    border-radius: 10px;
+    padding: 25px;
+    border: 1px solid var(--accent-blue);
+}
+
+.filter-group {
+    margin-bottom: 20px;
+}
+
+.filter-group h4 {
+    color: var(--dark-blue);
+    margin-bottom: 10px;
+    font-size: 1.1rem;
+}
+
+.filter-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.filter-btn {
+    background: white;
+    padding: 8px 16px;
+    border-radius: 20px;
+    text-decoration: none;
+    color: var(--primary-blue);
+    border: 1px solid var(--accent-blue);
+    transition: all 0.3s;
+    font-size: 0.95rem;
+}
+
+.filter-btn:hover, .filter-btn.active {
+    background: var(--primary-blue);
+    color: white;
+}
+
+.workouts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 25px;
+    margin-bottom: 30px;
+}
+
+.workout-card {
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+    border: 1px solid #e0e0e0;
+    transition: transform 0.3s;
+}
+
+.workout-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0, 86, 179, 0.15);
+}
+
+.workout-card.workout-easy {
+    border-left: 4px solid #4caf50;
+}
+
+.workout-card.workout-hard {
+    border-left: 4px solid #f44336;
+}
+
+.workout-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 20px;
+    background: linear-gradient(135deg, var(--light-blue) 0%, #f0f8ff 100%);
+    border-bottom: 1px solid #bbdefb;
+}
+
+.category-badge {
+    background: var(--primary-blue);
+    color: white;
+    padding: 5px 12px;
+    border-radius: 15px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.workout-rating {
+    background: white;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-weight: 700;
+    color: var(--primary-blue);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--accent-blue);
+}
+
+.workout-rating i {
+    color: #ffc107;
+}
+
+.workout-card-body {
+    padding: 20px;
+}
+
+.workout-name {
+    color: var(--dark-blue);
+    margin-bottom: 15px;
+    font-size: 1.3rem;
+}
+
+.workout-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.workout-link:hover {
+    color: var(--accent-blue);
+}
+
+.workout-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.difficulty-badge {
+    padding: 4px 10px;
+    border-radius: 15px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.difficulty-bg { background: #c8e6c9; color: #2e7d32; }
+.difficulty-im { background: #bbdefb; color: #1565c0; }
+.difficulty-ad { background: #ffcc80; color: #ef6c00; }
+.difficulty-ex { background: #ffcdd2; color: #c62828; }
+
+.duration, .calories {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #666;
+    font-size: 0.9rem;
+}
+
+.workout-description {
+    color: #555;
+    line-height: 1.6;
+    margin-bottom: 15px;
+    font-size: 0.95rem;
+}
+
+.target-muscles {
+    background: #f9f9f9;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    color: #444;
+}
+
+.workout-card-footer {
+    padding: 15px 20px;
+    background: var(--light-blue);
+    border-top: 1px solid #bbdefb;
+}
+
+.btn-details {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--primary-blue);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: all 0.3s;
+}
+
+.btn-details:hover {
+    background: var(--dark-blue);
+    transform: translateY(-2px);
+    color: white;
+    text-decoration: none;
+}
+
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+}
+
+.page-link {
+    background: var(--light-blue);
+    color: var(--primary-blue);
+    padding: 10px 20px;
+    border-radius: 6px;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.3s;
+}
+
+.page-link:hover {
+    background: var(--accent-blue);
+    color: white;
+}
+
+.current-page {
+    color: var(--dark-blue);
+    font-weight: 600;
+}
+
+.no-workouts {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 60px 20px;
+    background: var(--light-blue);
+    border-radius: 12px;
+    border: 2px dashed var(--accent-blue);
+}
+
+@media (max-width: 768px) {
+    .workouts-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .filter-buttons {
+        justify-content: center;
+    }
+    
+    .workout-meta {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+</style>
+{% endblock %}

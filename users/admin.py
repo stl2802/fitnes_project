@@ -16,7 +16,7 @@ class CustomUserAdmin(UserAdmin):
         'trainer_rating',
         'is_staff', 
         'is_active',
-        'date_joined'
+        'username',
     )
     
     list_filter = (
