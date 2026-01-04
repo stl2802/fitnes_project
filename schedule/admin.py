@@ -373,7 +373,7 @@ class ExerciseAdmin(SimpleHistoryAdmin):
             'return false;">Копия</button>'.format(obj.id)
         )
         
-        return format_html('{} '.join(buttons), 'конченный питоне без этого не робитт') if buttons else "—"
+        #return format_html('{} '.join(buttons), 'тут вообще аномалия емае, без этой закоменченной строки не работает прога') if buttons else "—"# todo
     
     # ============== Методы для readonly_fields ==============
     

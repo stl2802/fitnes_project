@@ -106,6 +106,9 @@ class Membership(models.Model):
     def charge_monthly_fee(self):
         now = timezone.now()
 
+        if self.type != self.Type.UNLIMITED:
+            return False, "Ежемесячная плата не применяется для этого типа карты"
+
         Membership.objects.select_for_update().get(pk=self.pk)
         
         if self.last_charge_date and (now - self.last_charge_date).days < 30:
@@ -122,7 +125,6 @@ class Membership(models.Model):
         
         self.save(update_fields=['balance', 'last_charge_date', 'months_in_debt'])
         
-        # Обновляем объект из БД для получения актуальных значений
         self.refresh_from_db()
         
         if self.months_in_debt >= 2 and self.balance < 0:
@@ -133,6 +135,8 @@ class Membership(models.Model):
         return True, f"Списано {self.price} руб. Баланс: {self.balance} руб."
     
     def add_payment(self, amount):
+        if self.type != self.Type.UNLIMITED:
+            return False, "данный тип карт не нуждается в пополнении"
         self.balance = F('balance') + amount
         self.months_in_debt = 0
         self.save(update_fields=['balance', 'months_in_debt'])
