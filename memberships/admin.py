@@ -1,5 +1,10 @@
 from django.contrib import admin
 
+from import_export.admin import ImportExportModelAdmin
+from datetime import timedelta
+from openpyxl.styles import Font, PatternFill
+import openpyxl
+from django.http import HttpResponse
 from django.utils.html import format_html
 from django.utils import timezone
 from django.db.models import Sum
@@ -7,7 +12,6 @@ from django.contrib.admin import SimpleListFilter
 from .models import Membership, Visit, Payment
 
 
-# --- Inline модели ---
 class VisitInline(admin.TabularInline):
     model = Visit
     extra = 0
@@ -34,7 +38,6 @@ class PaymentInline(admin.TabularInline):
         return formset
 
 
-# --- Кастомные фильтры ---
 class ExpiryStatusFilter(SimpleListFilter):
     title = 'Статус срока действия'
     parameter_name = 'expiry_status'
@@ -95,11 +98,8 @@ class PaymentStatusFilter(SimpleListFilter):
             return queryset.filter(price=0)
         return queryset
 
-
-# --- Основной класс админки ---
 @admin.register(Membership)
-class MembershipAdmin(admin.ModelAdmin):
-    # 1. list_display (+использование внутри list_display собственного метода)
+class MembershipAdmin(ImportExportModelAdmin, admin.ModelAdmin):
     list_display = [
         'card_number_display',
         'user_display',
@@ -113,10 +113,8 @@ class MembershipAdmin(admin.ModelAdmin):
         'summary_info',
     ]
     
-    # 2. list_display_links
     list_display_links = ['card_number_display', 'user_display']
     
-    # 3. list_filter
     list_filter = [
         ExpiryStatusFilter,
         PaymentStatusFilter,
@@ -128,19 +126,12 @@ class MembershipAdmin(admin.ModelAdmin):
         ('user', admin.RelatedOnlyFieldListFilter),
     ]
     
-    # 4. inlines
     inlines = [VisitInline, PaymentInline]
     
-    # 5. date_hierarchy
     date_hierarchy = 'expiry_date'
     
-    # 6. filter_horizontal (пример для ManyToMany поля)
-    # filter_horizontal = ['tags']  # раскомментировать если добавите ManyToMany поле
-    
-    # 7. raw_id_fields
     raw_id_fields = ['user']
     
-    # 8. readonly_fields
     readonly_fields = [
         'created',
         'updated',
@@ -152,7 +143,6 @@ class MembershipAdmin(admin.ModelAdmin):
         'card_number',
     ]
     
-    # 9. search_fields
     search_fields = [
         'card_number',
         'user__username',
@@ -161,13 +151,11 @@ class MembershipAdmin(admin.ModelAdmin):
         'user__last_name',
     ]
     
-    # Дополнительные настройки
     list_per_page = 50
     list_max_show_all = 200
     save_on_top = True
     save_as = True
     
-    # Поля для формы редактирования
     fieldsets = (
         ('Основная информация', {
             'fields': ('user', 'type', 'status'),
@@ -195,17 +183,18 @@ class MembershipAdmin(admin.ModelAdmin):
         }),
     )
     
-    # Автозаполнение
-    autocomplete_fields = []  # не используется с raw_id_fields
+    autocomplete_fields = []
+
     
-    # Быстрые действия
     actions = [
+        'export_active_memberships',
         'mark_as_paid',
         'mark_as_unpaid',
         'freeze_memberships',
         'activate_memberships',
         'extend_expiry_30_days',
     ]
+
     
     def get_readonly_fields(self, request, obj=None):
         if obj:
@@ -222,7 +211,7 @@ class MembershipAdmin(admin.ModelAdmin):
         
         return fieldsets
 
-    def get_form(self, request, obj=None, **kwargs):
+    def get_form(self, request, obj=None, **kwargs):#
         form = super().get_form(request, obj, **kwargs)
         
         if not obj:
@@ -230,8 +219,6 @@ class MembershipAdmin(admin.ModelAdmin):
                 del form.base_fields['card_number']
         
         return form
-
-    # --- Кастомные методы для list_display с декоратором @admin.display ---
     
     @admin.display(
         description='Номер карты',
@@ -245,7 +232,7 @@ class MembershipAdmin(admin.ModelAdmin):
     
     @admin.display(
         description='Владелец',
-        ordering='user__username',
+        ordering='user__username',#
     )
     def user_display(self, obj):
         full_name = obj.user.get_full_name()
@@ -384,8 +371,6 @@ class MembershipAdmin(admin.ModelAdmin):
             visits_count
         )
     
-    # --- Методы для readonly_fields ---
-    
     @admin.display(
         description='Информация о посещениях',
     )
@@ -441,7 +426,6 @@ class MembershipAdmin(admin.ModelAdmin):
             "Безлимит" if obj.visits_remaining == 0 else obj.visits_remaining
         )
     
-    # --- Кастомные действия ---
     
     @admin.action(
         description="Отметить выбранные как оплаченные"
@@ -500,6 +484,49 @@ class MembershipAdmin(admin.ModelAdmin):
             request,
             f"Срок действия {queryset.count()} карт продлен на 30 дней."
         )
+
+    # --- 1. Экспорт активных карт с посещениями ---
+    def export_active_memberships(modeladmin, request, queryset):
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = 'attachment; filename="active_memberships.xlsx"'
+
+        workbook = openpyxl.Workbook()
+        worksheet = workbook.active
+        worksheet.title = "Активные карты"
+
+        headers = ['Номер карты', 'Владелец', 'Тип', 'Статус', 'Баланс', 'Посещений', 'Осталось дней']
+        for col_num, header in enumerate(headers, 1):
+            cell = worksheet.cell(row=1, column=col_num, value=header)
+            cell.font = Font(bold=True)
+            cell.fill = PatternFill(start_color="D3D3D3", end_color="D3D3D3", fill_type="solid")
+
+        row = 2
+        for membership in queryset.filter(status=Membership.Status.ACTIVE):
+            worksheet.cell(row=row, column=1, value=membership.card_number)
+            worksheet.cell(row=row, column=2, value=str(membership.user))
+            worksheet.cell(row=row, column=3, value=membership.get_type_display())
+            worksheet.cell(row=row, column=4, value=membership.get_status_display())
+            worksheet.cell(row=row, column=5, value=float(membership.balance))
+            worksheet.cell(row=row, column=6, value=membership.total_visits)
+            worksheet.cell(row=row, column=7, value=membership.get_remaining_days)
+            row += 1
+
+        for col in worksheet.columns:
+            max_length = 0
+            column = col[0].column_letter
+            for cell in col:
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+            adjusted_width = min(max_length + 2, 50)
+            worksheet.column_dimensions[column].width = adjusted_width
+
+        workbook.save(response)
+        return response
+
+    export_active_memberships.short_description = "Экспорт активных карт в Excel"
     
     # --- Методы для изменения поведения ---
     
@@ -528,14 +555,15 @@ class MembershipAdmin(admin.ModelAdmin):
         return super().changelist_view(request, extra_context=extra_context)
 
 
-# --- Регистрация связанных моделей ---
 @admin.register(Visit)
-class VisitAdmin(admin.ModelAdmin):
+class VisitAdmin(ImportExportModelAdmin, admin.ModelAdmin):
     list_display = ['membership_link', 'visit_date']
     list_filter = ['visit_date', 'membership__type', 'membership__status']
     search_fields = ['membership__card_number', 'description']
     date_hierarchy = 'visit_date'
     raw_id_fields = ['membership']
+
+    actions = ['export_recent_visits']
     
     @admin.display(description='Карта')
     def membership_link(self, obj):
@@ -544,15 +572,46 @@ class VisitAdmin(admin.ModelAdmin):
             f"/admin/membership/membership/{obj.membership.id}/change/",
             obj.membership.card_number
         )
+    
+    # --- 2. Экспорт посещений за последнюю неделю ---
+    def export_recent_visits(modeladmin, request, queryset):
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = 'attachment; filename="recent_visits.xlsx"'
+
+        workbook = openpyxl.Workbook()
+        worksheet = workbook.active
+        worksheet.title = "Посещения за неделю"
+
+        headers = ['Карта', 'Владелец', 'Дата посещения']
+        for col_num, header in enumerate(headers, 1):
+            cell = worksheet.cell(row=1, column=col_num, value=header)
+            cell.font = Font(bold=True)
+            cell.fill = PatternFill(start_color="D3D3D3", end_color="D3D3D3", fill_type="solid")
+
+        one_week_ago = timezone.now() - timedelta(days=7)
+        visits = Visit.objects.filter(visit_date__gte=one_week_ago).select_related('membership__user')
+
+        row = 2
+        for visit in visits:
+            worksheet.cell(row=row, column=1, value=visit.membership.card_number)
+            worksheet.cell(row=row, column=2, value=str(visit.membership.user))
+            worksheet.cell(row=row, column=3, value=visit.visit_date.strftime('%Y-%m-%d %H:%M'))
+            row += 1
+
+        workbook.save(response)
+        return response
+
+    export_recent_visits.short_description = "Экспорт посещений за неделю в Excel"
 
 
 @admin.register(Payment)
-class PaymentAdmin(admin.ModelAdmin):
+class PaymentAdmin(ImportExportModelAdmin, admin.ModelAdmin):
     list_display = ['membership_link', 'amount', 'payment_date', 'is_confirmed_display']
     list_filter = ['payment_date', 'is_confirmed']
     search_fields = ['membership__card_number']
     date_hierarchy = 'payment_date'
     raw_id_fields = ['membership']
+    actions = ['export_payments_with_balance']
     
     @admin.display(description='Карта')
     def membership_link(self, obj):
@@ -568,8 +627,38 @@ class PaymentAdmin(admin.ModelAdmin):
             return format_html('<span style="color: #10b981;">{}</span>','Да')
         return format_html('<span style="color: #ef4444;">{}</span>','Нет')
 
+    # --- 3. Экспорт платежей с балансом ---
+    def export_payments_with_balance(modeladmin, request, queryset):
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = 'attachment; filename="payments_with_balance.xlsx"'
 
-# --- Настройка админ-сайта ---
+        workbook = openpyxl.Workbook()
+        worksheet = workbook.active
+        worksheet.title = "Платежи и баланс"
+
+        headers = ['Карта', 'Владелец', 'Сумма', 'Дата', 'Подтверждён', 'Баланс карты']
+        for col_num, header in enumerate(headers, 1):
+            cell = worksheet.cell(row=1, column=col_num, value=header)
+            cell.font = Bold=True
+            cell.fill = PatternFill(start_color="D3D3D3", end_color="D3D3D3", fill_type="solid")
+
+        payments = queryset.select_related('membership__user')
+        row = 2
+        for payment in payments:
+            worksheet.cell(row=row, column=1, value=payment.membership.card_number)
+            worksheet.cell(row=row, column=2, value=str(payment.membership.user))
+            worksheet.cell(row=row, column=3, value=float(payment.amount))
+            worksheet.cell(row=row, column=4, value=payment.payment_date.strftime('%Y-%m-%d'))
+            worksheet.cell(row=row, column=5, value='Да' if payment.is_confirmed else 'Нет')
+            worksheet.cell(row=row, column=6, value=float(payment.membership.balance))
+            row += 1
+
+        workbook.save(response)
+        return response
+
+    export_payments_with_balance.short_description = "Экспорт платежей с балансом в Excel"
+
 admin.site.site_header = "Система управления членствами"
 admin.site.site_title = "Администрирование карт лояльности"
 admin.site.index_title = "Панель управления"
+

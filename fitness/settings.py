@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'services.apps.ServicesConfig',
     'schedule.apps.ScheduleConfig',
     'simple_history',
+    'import_export',
 ]
 
 AUTH_USER_MODEL = 'users.User'

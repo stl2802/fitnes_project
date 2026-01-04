@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from .models import Club
-
+from import_export.admin import ImportExportModelAdmin
 
 class ClubAdmin(admin.ModelAdmin):
     list_display = (

@@ -5,10 +5,11 @@ from django.utils import timezone
 from django.urls import reverse
 from .models import Exercise
 from simple_history.admin import SimpleHistoryAdmin
+from import_export.admin import ImportExportModelAdmin
 
 
 @admin.register(Exercise)
-class ExerciseAdmin(SimpleHistoryAdmin):
+class ExerciseAdmin(SimpleHistoryAdmin, ImportExportModelAdmin):
     list_display = (
         'name_with_status',
         'coach_display',

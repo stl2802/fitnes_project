@@ -3,9 +3,10 @@ from django.contrib.auth.admin import UserAdmin
 from django.utils.translation import gettext_lazy as _
 from .models import User
 from simple_history.admin import SimpleHistoryAdmin
+from import_export.admin import ImportExportModelAdmin
 
 
-class CustomUserAdmin(SimpleHistoryAdmin, UserAdmin):
+class CustomUserAdmin(SimpleHistoryAdmin, UserAdmin, ImportExportModelAdmin):
     list_display = (
         'email', 
         'role', 
