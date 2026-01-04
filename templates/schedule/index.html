@@ -1,0 +1,823 @@
+{% extends 'base.html' %}
+
+{% block title %}Расписание тренировок - ArcGym{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Основные стили */
+    .schedule-container {
+        background: linear-gradient(135deg, #f8fafc 0%, #e9ecef 100%);
+        border-radius: 20px;
+        padding: 30px;
+        margin-bottom: 30px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    /* Заголовок */
+    .schedule-header {
+        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        color: white;
+        padding: 25px;
+        border-radius: 15px;
+        margin-bottom: 30px;
+        box-shadow: 0 5px 15px rgba(99, 102, 241, 0.3);
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .schedule-header::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        right: -50%;
+        width: 200px;
+        height: 200px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 50%;
+    }
+    
+    .schedule-header h1 {
+        font-weight: 700;
+        letter-spacing: -0.5px;
+        position: relative;
+        z-index: 1;
+    }
+    
+    /* Карточки статистики */
+    .stats-card {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        text-align: center;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        border: 1px solid #e5e7eb;
+        transition: all 0.3s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .stats-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+        border-color: #6366f1;
+    }
+    
+    .stats-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(90deg, #6366f1, #4f46e5);
+    }
+    
+    .stats-number {
+        font-size: 32px;
+        font-weight: 800;
+        color: #1f2937;
+        margin: 10px 0;
+        font-family: 'Inter', sans-serif;
+    }
+    
+    .stats-card div:last-child {
+        color: #6b7280;
+        font-size: 14px;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    /* Карточка фильтров */
+    .filter-card {
+        background: white;
+        border-radius: 16px;
+        padding: 25px;
+        margin-bottom: 25px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+        border: 1px solid #e5e7eb;
+        position: relative;
+    }
+    
+    .filter-card::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 5px;
+        background: linear-gradient(180deg, #6366f1, #4f46e5);
+        border-radius: 16px 0 0 16px;
+    }
+    
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-group label {
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 8px;
+        display: block;
+        font-size: 14px;
+    }
+    
+    .form-control {
+        border: 2px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 12px 15px;
+        font-size: 14px;
+        transition: all 0.3s ease;
+        background: #f9fafb;
+    }
+    
+    .form-control:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        background: white;
+    }
+    
+    /* Карточки тренировок */
+    .exercise-card {
+        background: white;
+        border-radius: 16px;
+        padding: 25px;
+        margin-bottom: 20px;
+        border-left: 6px solid;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        border: 1px solid #e5e7eb;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .exercise-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(135deg, transparent 0%, transparent 50%, rgba(99, 102, 241, 0.03) 100%);
+        opacity: 0;
+        transition: opacity 0.3s ease;
+    }
+    
+    .exercise-card:hover {
+        transform: translateY(-8px) scale(1.002);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        border-color: #d1d5db;
+    }
+    
+    .exercise-card:hover::before {
+        opacity: 1;
+    }
+    
+    .exercise-card.available {
+        border-left-color: #10b981;
+    }
+    
+    .exercise-card.full {
+        border-left-color: #ef4444;
+    }
+    
+    .badge-available {
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 13px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+    }
+    
+    .badge-full {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        color: white;
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 13px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+    }
+    
+    /* Аватар тренера */
+    .coach-avatar {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 3px solid white;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        margin-right: 15px;
+    }
+    
+    /* Временной слот */
+    .time-slot {
+        background: linear-gradient(135deg, #e0e7ff, #c7d2fe);
+        color: #4f46e5;
+        padding: 10px 20px;
+        border-radius: 25px;
+        font-weight: 700;
+        font-size: 14px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow: 0 2px 8px rgba(79, 70, 229, 0.2);
+    }
+    
+    /* Цена */
+    .price-tag {
+        font-size: 24px;
+        font-weight: 800;
+        color: #1f2937;
+        font-family: 'Inter', sans-serif;
+    }
+    
+    .price-tag.free {
+        color: #10b981;
+    }
+    
+    /* Кнопки */
+    .btn-primary {
+        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        border: none;
+        border-radius: 10px;
+        padding: 12px 24px;
+        font-weight: 600;
+        font-size: 14px;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+    }
+    
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+        background: linear-gradient(135deg, #4f46e5, #4338ca);
+    }
+    
+    .btn-outline-primary {
+        border: 2px solid #6366f1;
+        color: #6366f1;
+        border-radius: 10px;
+        padding: 10px 20px;
+        font-weight: 600;
+        font-size: 14px;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-outline-primary:hover {
+        background: #6366f1;
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+    }
+    
+    /* Пагинация */
+    .pagination-container {
+        background: white;
+        border-radius: 16px;
+        padding: 20px;
+        margin-top: 30px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        border: 1px solid #e5e7eb;
+    }
+    
+    .page-link {
+        border: 2px solid #e5e7eb;
+        border-radius: 10px;
+        color: #6b7280;
+        padding: 10px 18px;
+        margin: 0 5px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    
+    .page-link:hover {
+        border-color: #6366f1;
+        color: #6366f1;
+        background: #f9fafb;
+        transform: translateY(-2px);
+    }
+    
+    .page-item.active .page-link {
+        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        border-color: #6366f1;
+        color: white;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+    }
+    
+    /* Анимации */
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .exercise-card {
+        animation: fadeIn 0.5s ease forwards;
+    }
+    
+    .exercise-card:nth-child(odd) {
+        animation-delay: 0.1s;
+    }
+    
+    .exercise-card:nth-child(even) {
+        animation-delay: 0.2s;
+    }
+    
+    /* Адаптивность */
+    @media (max-width: 768px) {
+        .schedule-container {
+            padding: 20px;
+            border-radius: 15px;
+        }
+        
+        .exercise-card {
+            padding: 20px;
+        }
+        
+        .stats-number {
+            font-size: 28px;
+        }
+        
+        .time-slot {
+            font-size: 12px;
+            padding: 8px 15px;
+        }
+    }
+    
+    /* Плейсхолдер при отсутствии данных */
+    .no-results {
+        text-align: center;
+        padding: 60px 20px;
+        background: linear-gradient(135deg, #f9fafb, #f3f4f6);
+        border-radius: 16px;
+        border: 2px dashed #d1d5db;
+    }
+    
+    .no-results i {
+        font-size: 64px;
+        color: #9ca3af;
+        margin-bottom: 20px;
+        opacity: 0.7;
+    }
+    
+    /* Скролл-бар */
+    ::-webkit-scrollbar {
+        width: 8px;
+    }
+    
+    ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 10px;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+        background: linear-gradient(180deg, #6366f1, #4f46e5);
+        border-radius: 10px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="schedule-container">
+    <div class="schedule-header">
+        <h1><i class="fas fa-calendar-alt"></i> Расписание тренировок</h1>
+    </div>
+    
+    <!-- Статистика -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stats-card">
+                <div class="stats-number">{{ total_count }}</div>
+                <div>Всего тренировок</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <div class="stats-number">{{ available_count }}</div>
+                <div>Доступно для записи</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <div class="stats-number">
+                    {% now "d" %}
+                </div>
+                <div>{% now "F" %}</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <a href="{% url 'schedule:calendar' %}" class="btn btn-outline-primary btn-sm w-100">
+                    <i class="fas fa-calendar"></i> Календарь
+                </a>
+                <div class="mt-2">Просмотр</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Форма фильтрации -->
+    <div class="filter-card">
+        <form method="get" id="filterForm">
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="form-group">
+                        {{ filter_form.date_from.label_tag }}
+                        {{ filter_form.date_from }}
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        {{ filter_form.date_to.label_tag }}
+                        {{ filter_form.date_to }}
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        {{ filter_form.workout_type.label_tag }}
+                        {{ filter_form.workout_type }}
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        {{ filter_form.coach.label_tag }}
+                        {{ filter_form.coach }}
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="form-group">
+                        {{ filter_form.club.label_tag }}
+                        {{ filter_form.club }}
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        {{ filter_form.availability.label_tag }}
+                        {{ filter_form.availability }}
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        {{ filter_form.time_of_day.label_tag }}
+                        {{ filter_form.time_of_day }}
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        {{ filter_form.sort_by.label_tag }}
+                        {{ filter_form.sort_by }}
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-9">
+                    <div class="form-group">
+                        {{ filter_form.search.label_tag }}
+                        {{ filter_form.search }}
+                    </div>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-filter"></i> Применить фильтры
+                    </button>
+                </div>
+            </div>
+            
+            <div class="text-right mt-3">
+                <a href="{% url 'schedule:index' %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-redo"></i> Сбросить фильтры
+                </a>
+            </div>
+        </form>
+        <div style="background: yellow; padding: 10px; margin: 10px;">
+            <h4>Отладка значений формы:</h4>
+            <p>date_from value: {{ filter_form.date_from.value }}</p>
+            <p>date_to value: {{ filter_form.date_to.value }}</p>
+            <p>time_of_day value: {{ filter_form.time_of_day.value }}</p>
+            
+            <h4>GET параметры:</h4>
+            <p>{{ request.GET.urlencode }}</p>
+        </div>
+    </div>
+    
+    <!-- Результаты -->
+    <div class="row">
+        <div class="col-12">
+            <h4 class="mb-4" style="color: #374151; font-weight: 600;">
+                Найдено тренировок: <span class="text-primary">{{ page_obj.paginator.count }}</span>
+            </h4>
+            
+            {% for exercise in page_obj %}
+                <div class="exercise-card {% if exercise.is_full %}full{% else %}available{% endif %}">
+                    <div class="row align-items-center">
+                        <div class="col-md-2">
+                            <div class="time-slot">
+                                <i class="far fa-clock"></i>
+                                {{ exercise.start_datetime|date:"H:i" }} - {{ exercise.end_datetime|date:"H:i" }}
+                            </div>
+                            <div class="mt-2 small text-muted">
+                                <i class="far fa-calendar"></i> {{ exercise.start_datetime|date:"d.m.Y" }}
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-3">
+                            <h5 class="mb-2" style="color: #1f2937; font-weight: 700;">{{ exercise.name }}</h5>
+                            <div class="small text-muted mb-1">
+                                <i class="fas fa-dumbbell"></i> {{ exercise.workout_type }}
+                            </div>
+                            <div class="small text-muted">
+                                <i class="fas fa-location-dot"></i> {{ exercise.club }}
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-2">
+                            <div class="d-flex align-items-center">
+                                <div>
+                                    <strong style="color: #374151;">{{ exercise.coach.get_full_name }}</strong>
+                                    <div class="small text-muted">Тренер</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-2">
+                            <div class="mb-2">
+                                {% if exercise.is_full %}
+                                    <span class="badge-full">
+                                        <i class="fas fa-times-circle"></i> Заполнено
+                                    </span>
+                                {% else %}
+                                    <span class="badge-available">
+                                        <i class="fas fa-check-circle"></i> {{ exercise.spots_available }} мест
+                                    </span>
+                                {% endif %}
+                            </div>
+                            <div class="price-tag {% if exercise.price == 0 %}free{% endif %}">
+                                {% if exercise.price > 0 %}
+                                    {{ exercise.price }} ₽
+                                {% else %}
+                                    Бесплатно
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-3 text-right">
+                            {% if not exercise.is_full %}
+                                <button class="btn btn-primary btn-book" 
+                                        data-exercise-id="{{ exercise.id }}">
+                                    <i class="fas fa-calendar-plus"></i> Записаться
+                                </button>
+                            {% else %}
+                                <button class="btn btn-secondary" disabled>
+                                    <i class="fas fa-ban"></i> Нет мест
+                                </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    {% if exercise.description %}
+                        <div class="row mt-3">
+                            <div class="col-12">
+                                <div class="small text-muted" style="line-height: 1.6;">
+                                    <i class="fas fa-align-left mr-2" style="opacity: 0.5;"></i>
+                                    {{ exercise.description|truncatechars:200 }}
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            {% empty %}
+                <div class="no-results">
+                    <i class="fas fa-calendar-times"></i>
+                    <h4 class="mt-3" style="color: #374151;">Тренировки не найдены</h4>
+                    <p class="text-muted mt-2">Попробуйте изменить параметры фильтрации</p>
+                </div>
+            {% endfor %}
+            
+            <!-- Пагинация -->
+            {% if page_obj.paginator.num_pages > 1 %}
+                <div class="pagination-container">
+                    <nav aria-label="Навигация по страницам">
+                        <ul class="pagination justify-content-center">
+                            {% if page_obj.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link" 
+                                       href="?page=1{% if get_params %}&{{ get_params }}{% endif %}">
+                                        <i class="fas fa-angle-double-left"></i>
+                                    </a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" 
+                                       href="?page={{ page_obj.previous_page_number }}{% if get_params %}&{{ get_params }}{% endif %}">
+                                        <i class="fas fa-angle-left"></i>
+                                    </a>
+                                </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj.paginator.page_range %}
+                                {% if page_obj.number == num %}
+                                    <li class="page-item active">
+                                        <span class="page-link">{{ num }}</span>
+                                    </li>
+                                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                    <li class="page-item">
+                                        <a class="page-link" 
+                                           href="?page={{ num }}{% if get_params %}&{{ get_params }}{% endif %}">
+                                            {{ num }}
+                                        </a>
+                                    </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if page_obj.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" 
+                                       href="?page={{ page_obj.next_page_number }}{% if get_params %}&{{ get_params }}{% endif %}">
+                                        <i class="fas fa-angle-right"></i>
+                                    </a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" 
+                                       href="?page={{ page_obj.paginator.num_pages }}{% if get_params %}&{{ get_params }}{% endif %}">
+                                        <i class="fas fa-angle-double-right"></i>
+                                    </a>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    
+                    <div class="text-center text-muted small mt-3">
+                        Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript для динамической фильтрации -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Авто-применение фильтров при изменении
+    const filterForm = document.getElementById('filterForm');
+    const filterInputs = filterForm.querySelectorAll('select, input[type="date"], input[type="text"]');
+    
+    let filterTimeout;
+    filterInputs.forEach(input => {
+        input.addEventListener('change', function() {
+            clearTimeout(filterTimeout);
+            filterTimeout = setTimeout(() => {
+                filterForm.submit();
+            }, 500);
+        });
+    });
+    
+    // Кнопки записи
+    document.querySelectorAll('.btn-book').forEach(button => {
+        button.addEventListener('click', function() {
+            const exerciseId = this.dataset.exerciseId;
+            
+            // Показываем уведомление
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: linear-gradient(135deg, #10b981, #059669);
+                color: white;
+                padding: 15px 25px;
+                border-radius: 10px;
+                box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+            `;
+            
+            notification.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fas fa-check-circle" style="font-size: 20px;"></i>
+                    <div>
+                        <strong>Вы записаны на тренировку!</strong>
+                        <div style="font-size: 12px; opacity: 0.9;">ID: #${exerciseId}</div>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Убираем уведомление через 3 секунды
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+            
+            // Добавляем стили для анимаций
+            const style = document.createElement('style');
+            style.textContent = `
+                @keyframes slideIn {
+                    from {
+                        transform: translateX(100%);
+                        opacity: 0;
+                    }
+                    to {
+                        transform: translateX(0);
+                        opacity: 1;
+                    }
+                }
+                @keyframes slideOut {
+                    from {
+                        transform: translateX(0);
+                        opacity: 1;
+                    }
+                    to {
+                        transform: translateX(100%);
+                        opacity: 0;
+                    }
+                }
+            `;
+            document.head.appendChild(style);
+        });
+    });
+    
+    // Сохраняем состояние фильтров в localStorage
+    filterForm.addEventListener('submit', function(e) {
+        // Только если форма отправляется через submit (не через авто-применение)
+        const formData = new FormData(filterForm);
+        const filters = {};
+        formData.forEach((value, key) => {
+            if (value) filters[key] = value;
+        });
+        localStorage.setItem('scheduleFilters', JSON.stringify(filters));
+    });
+    
+    // Восстанавливаем фильтры ТОЛЬКО если нет GET параметров в URL
+    // Проверяем, есть ли параметры в URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const hasUrlParams = urlParams.toString() !== '';
+    
+    if (!hasUrlParams) {
+        // Если URL без параметров - восстанавливаем из localStorage
+        const savedFilters = localStorage.getItem('scheduleFilters');
+        if (savedFilters) {
+            const filters = JSON.parse(savedFilters);
+            Object.keys(filters).forEach(key => {
+                const input = filterForm.querySelector(`[name="${key}"]`);
+                if (input) {
+                    // Для select нужно установить selected option
+                    if (input.tagName === 'SELECT') {
+                        for (let option of input.options) {
+                            if (option.value === filters[key]) {
+                                option.selected = true;
+                                break;
+                            }
+                        }
+                    } else {
+                        input.value = filters[key];
+                    }
+                }
+            });
+        }
+    } else {
+        // Если в URL есть параметры - ОЧИЩАЕМ localStorage чтобы не мешал
+        localStorage.removeItem('scheduleFilters');
+    }
+    
+    // Добавляем плавную прокрутку при пагинации
+    const paginationLinks = document.querySelectorAll('.page-link');
+    paginationLinks.forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const href = this.getAttribute('href');
+            
+            // Плавная прокрутка вверх
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+            
+            // Переход после небольшой задержки
+            setTimeout(() => {
+                window.location.href = href;
+            }, 300);
+        });
+    });
+});
+</script>
+{% endblock %}

@@ -71,7 +71,36 @@
     {% endfor %}
   </div>
 </div>
-
+    <ul class="pagination">
+        
+        {% if clubs.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ clubs.previous_page_number }}">
+                    ← Назад
+                </a>
+            </li>
+        {% endif %}
+        
+        {% for num in clubs.paginator.page_range %}
+            {% if clubs.number == num %}
+                <li class="page-item active">
+                    <span class="page-link">{{ num }}</span>
+                </li>
+            {% else %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                </li>
+            {% endif %}
+        {% endfor %}
+        
+        {% if clubs.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ clubs.next_page_number }}">
+                    Вперед →
+                </a>
+            </li>
+        {% endif %}
+    </ul>
 <style scoped>
 .clubs-container {
     padding: 20px;

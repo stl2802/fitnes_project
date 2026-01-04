@@ -95,10 +95,12 @@ class Membership(models.Model):
     def freeze(self):
         self.status = self.Status.FROZEN
         self.save()
+        return True
     
     def unfreeze(self):
         self.status = self.Status.ACTIVE
         self.save()
+        return True
 
     @transaction.atomic
     def charge_monthly_fee(self):
@@ -135,6 +137,7 @@ class Membership(models.Model):
         self.months_in_debt = 0
         self.save(update_fields=['balance', 'months_in_debt'])
         self.refresh_from_db()
+        return True
 
     def generate_card_number(self):
         """

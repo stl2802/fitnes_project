@@ -12,7 +12,6 @@
                 <ul class="navbar-nav">
                     {% if user.is_authenticated %}
                     <a class="dropdown-item" href="{% url 'profile' %}"><i class="bi bi-person me-2"></i>Личный кабинет</a>
-                    <a class="dropdown-item" href="{% url 'profile_edit' %}"><i class="bi bi-pencil me-2"></i>Редактировать профиль</a>
                     <form method="post" action="{% url 'logout' %}" style="display: inline;">
                     {% csrf_token %}
                     <button type="submit" class="dropdown-item">
