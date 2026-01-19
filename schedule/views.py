@@ -91,3 +91,6 @@ def deleteSchedule(request, pk):
         return redirect('schedule:index')
     else:
         return redirect('schedule:index')
+
+
+git commit -m "твой комментарий" --no-verify
