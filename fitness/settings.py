@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 import os
+from decouple import config
 
 # Автоматический редирект после логина
 LOGIN_REDIRECT_URL = '/accounts/profile/'
@@ -38,12 +39,15 @@ STATICFILES_DIRS = [
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ypq5wo^pa!h9rz=93r3csy9a)q0op#3$=z(*n-6ct0ladnuwua'
+SECRET_KEY = config('SECRET_KEY', default='your-temp-secret-key-for-dev')
+# SECRET_KEY = 'django-insecure-ypq5wo^pa!h9rz=93r3csy9a)q0op#3$=z(*n-6ct0ladnuwua'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = config('DEBUG', default='True') == 'True'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1,0.0.0.0').split(
+    ','
+)
 
 
 # Application definition
@@ -57,9 +61,9 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'users.apps.UsersConfig',  
+    'users.apps.UsersConfig',
     'memberships.apps.MembershipsConfig',
-    'clubs.apps.ClubsConfig',    
+    'clubs.apps.ClubsConfig',
     'services.apps.ServicesConfig',
     'schedule.apps.ScheduleConfig',
     'simple_history',

@@ -1,7 +1,10 @@
-from django.shortcuts import render, get_object_or_404
+from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.shortcuts import get_object_or_404, render
+
 from .models import Club
-from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+
 # Create your views here.
+
 
 def clubs_list(request):
 
@@ -16,6 +19,7 @@ def clubs_list(request):
     except EmptyPage:
         clubs = paginator.page(paginator.num_pages)
     return render(request, 'clubs/club/list.html', {'clubs': clubs})
+
 
 def club_detail(request, pk):
     club = get_object_or_404(Club, pk=pk)

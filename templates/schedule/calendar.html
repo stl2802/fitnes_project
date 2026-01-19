@@ -17,9 +17,9 @@
                         </h5>
                     </div>
                     <div class="card-body">
-                        {% with exercises=exercises_by_date|get_item:date %}
-                            {% if exercises %}
-                                {% for exercise in exercises %}
+                        {% for key, exercises_list in exercises_by_date.items %}
+                            {% if key == date|date:"Y-m-d" %}
+                                {% for exercise in exercises_list %}
                                     <div class="card mb-2">
                                         <div class="card-body p-2">
                                             <h6 class="card-title mb-1">{{ exercise.name }}</h6>
@@ -35,10 +35,10 @@
                                         </div>
                                     </div>
                                 {% endfor %}
-                            {% else %}
-                                <p class="text-muted text-center">Нет тренировок</p>
                             {% endif %}
-                        {% endwith %}
+                        {% empty %}
+                            <p class="text-muted text-center">Нет тренировок</p>
+                        {% endfor %}
                     </div>
                 </div>
             </div>

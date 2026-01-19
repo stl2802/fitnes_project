@@ -1,7 +1,8 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
-from datetime import timedelta
+
 from memberships.models import Membership
+
 
 class Command(BaseCommand):
     help = 'Списывает ежемесячную плату со всех активных карт'
@@ -17,7 +18,7 @@ class Command(BaseCommand):
 
         for membership in memberships:
             if membership.last_charge_date is None:
-                overdue_days = 30 
+                overdue_days = 30
             else:
                 overdue_days = (now - membership.last_charge_date).days
 
@@ -35,17 +36,15 @@ class Command(BaseCommand):
                 if membership.months_in_debt >= 2:
                     membership.status = Membership.Status.BLOCKED
                     blocked += 1
-                    self.stdout.write(
-                        self.style.WARNING(
-                            f"Карта {membership.card_number} заблокирована из-за долга ({membership.months_in_debt} мес)"
-                        )
-                    )
+                    message = f"Карта {membership.card_number} заблокирована из-за долга ({membership.months_in_debt} мес)"
+                    self.stdout.write(self.style.WARNING(message))
 
                 membership.save()
                 processed += 1
 
                 self.stdout.write(
-                    f"Карта {membership.card_number}: баланс {old_balance} → {membership.balance}"
+                    f"Карта {membership.card_number}: "
+                    f"баланс {old_balance} → {membership.balance}"
                 )
 
         self.stdout.write(

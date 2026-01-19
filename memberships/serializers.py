@@ -1,7 +1,9 @@
 from rest_framework import serializers
+
 from .models import Membership, Visit
 
-class VisitSerializer(serializers.ModelSerializer):#
+
+class VisitSerializer(serializers.ModelSerializer):
     class Meta:
         model = Visit
         fields = '__all__'
@@ -27,9 +29,9 @@ class MembershipSerializer(serializers.ModelSerializer):
         expiry_date = data.get('expiry_date')
 
         if issue_date and expiry_date and expiry_date < issue_date:
-            raise serializers.ValidationError({
-                "expiry_date": "Дата окончания должна быть не раньше даты выдачи."
-            })
+            raise serializers.ValidationError(
+                {"expiry_date": "Дата окончания должна быть не раньше даты выдачи."}
+            )
 
         return data
 
